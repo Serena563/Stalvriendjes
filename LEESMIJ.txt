@@ -1,0 +1,20 @@
+Stalvriendjes - versie 2026-12-11a
+
+Nieuw:
+- Opdrachtjes: na een bezoekje waarin alle dieren blij zijn, vraagt een dier soms om iets in het echt te doen. Bevestig het in de ouderhoek, dan komt er een gouden zonnetje.
+- Stemmen inspreken: Ouderhoek > Stemmen inspreken. Elke zin een keer inspreken; het spel maakt je stem hoger of lager per dier.
+
+Stemmen op alle apparaten:
+1. Spreek de zinnen in op de computer (Ouderhoek > Inspreken).
+2. Tik onderaan op "stemmen.json downloaden".
+3. Zet stemmen.json in je GitHub-repository, naast index.html.
+Daarna hoort elke computer en tablet jouw stem.
+
+Op GitHub Pages zetten:
+1. Maak een repository met de naam stalvriendjes.
+2. Upload alles uit deze map (index.html, sw.js, manifest.json, de icoontjes en de map img).
+3. Settings > Pages > Branch: main > Save. Na een minuutje staat het spel op jouwnaam.github.io/stalvriendjes
+
+Op de tablet: open de link en kies "Zet op beginscherm".
+
+Ouderhoek: houd het tandwieltje rechtsboven 2,5 seconde ingedrukt.

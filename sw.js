@@ -1,0 +1,14 @@
+// Bewaart het spel op het apparaat, zodat het ook zonder internet werkt.
+const CACHE = "stalvriendjes-2026-12-11a";
+const BESTANDEN = ["./", "index.html", "manifest.json", "icon-192.png", "icon-512.png", "img/achtergrond-erf-dag.webp", "img/achtergrond-erf-nacht.webp", "img/achtergrond-kiezen.webp", "img/achtergrond-wei.webp", "img/borstel.webp", "img/drinkbak-leeg.webp", "img/drinkbak-vol.webp", "img/gieter.webp", "img/icoon-buiten.webp", "img/icoon-stal.webp", "img/kip-01-blij.webp", "img/kip-02-sip.webp", "img/kip-03-verdrietig.webp", "img/kip-04-honger.webp", "img/kip-05-dorst.webp", "img/kip-06-vies.webp", "img/kip-07-slaperig.webp", "img/kip-08-slaapt.webp", "img/kip-09-spelen.webp", "img/kip-10-geaaid.webp", "img/kip-11-feest.webp", "img/koe-01-blij.webp", "img/koe-02-sip.webp", "img/koe-03-verdrietig.webp", "img/koe-04-honger.webp", "img/koe-05-dorst.webp", "img/koe-06-vies.webp", "img/koe-07-slaperig.webp", "img/koe-08-slaapt.webp", "img/koe-09-spelen.webp", "img/koe-10-geaaid.webp", "img/koe-11-feest.webp", "img/lamp-aan.webp", "img/schaap-01-blij.webp", "img/schaap-02-sip.webp", "img/schaap-03-verdrietig.webp", "img/schaap-04-honger.webp", "img/schaap-05-dorst.webp", "img/schaap-06-vies.webp", "img/schaap-07-slaperig.webp", "img/schaap-08-slaapt.webp", "img/schaap-09-spelen.webp", "img/schaap-10-geaaid.webp", "img/schaap-11-feest.webp", "img/schaap-schoon.webp", "img/speeltje-bal.webp", "img/speeltje-emmer.webp", "img/speeltje-touw.webp", "img/varken-01-blij.webp", "img/varken-02-sip.webp", "img/varken-03-verdrietig.webp", "img/varken-04-honger.webp", "img/varken-05-dorst.webp", "img/varken-06-vies.webp", "img/varken-07-slaperig.webp", "img/varken-08-slaapt.webp", "img/varken-09-spelen.webp", "img/varken-10-geaaid.webp", "img/varken-11-feest.webp", "img/voerbak-graan.webp", "img/voerbak-groente.webp", "img/voerbak-hooi.webp", "img/voerbak-leeg.webp"];
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BESTANDEN)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("fetch", e => {
+  if (e.request.method !== "GET") return;
+  // jouw ingesproken stemmen altijd vers ophalen, zodat een nieuw stemmen.json meteen werkt
+  if (new URL(e.request.url).pathname.endsWith("/stemmen.json")) { e.respondWith(fetch(e.request).catch(() => new Response("{}", {status:404}))); return; }
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+    if (res.ok && new URL(e.request.url).origin === location.origin) { const k = res.clone(); caches.open(CACHE).then(c => c.put(e.request, k)); }
+    return res;
+  }).catch(() => caches.match("index.html"))));
+});

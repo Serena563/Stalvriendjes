@@ -1,0 +1,1723 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Stalvriendjes</title>
+<meta name="apple-mobile-web-app-title" content="Stalvriend">
+<meta name="claude:search" content="Een zacht prentenboekspel waarin een kind boerderijdieren verzorgt, zoals een Tamagotchi. Je geeft een koe, kip, varken of schaap eten, water, aandacht en een dutje, spaart zonnetjes voor nieuwe dieren en wordt steeds betere vrienden. Dieren vragen soms om een opdrachtje in het echt, en ouders kunnen zelf de stemmen inspreken.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#cfe8f2">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+/* Layout: één vullend speelveld (prentenboek-erf), dier in het midden, bakken links en rechts, grote knoppen onderin. */
+:root{
+  --sky:#cfe8f2; --ink:#5b3a24; --paper:#fff8ec; --paper-2:#f6e7cf;
+  --grass:#7fb069; --barn:#d9604c; --sun:#f6b93b; --sun-deep:#e8892a;
+  --night:#1d2b4a; --line:#8a5a3b; --ok:#5f9e4f; --muted:#9b7b62;
+  --font:"Baloo 2", "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif;
+  --tool: clamp(64px, 11.5vmin, 112px);
+  color-scheme: light;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--ink);font-family:var(--font);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:4px solid var(--sun-deep);outline-offset:3px;border-radius:20px}
+img{-webkit-user-drag:none;pointer-events:none}
+
+#app{position:fixed;inset:0;overflow:hidden}
+.screen{position:absolute;inset:0;background-size:cover;background-position:center 70%;transition:background-image .6s}
+.screen[hidden]{display:none!important}
+
+/* ---------- kiezen ---------- */
+#s-kies{background-image:url(img/achtergrond-kiezen.webp)}
+#kiesterug{position:absolute;top:max(12px,env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));z-index:5}
+.kies-rij{position:absolute;left:0;right:0;bottom:8%;display:flex;justify-content:center;align-items:flex-end;
+  gap:clamp(4px,2vw,32px);padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px))}
+.kies-dier{position:relative;height:min(38vh,22vw);flex:0 1 auto;transition:transform .25s}
+.kies-dier img{height:100%;width:auto;filter:drop-shadow(0 6px 4px rgba(91,58,36,.18))}
+.kies-dier.gekozen{transform:translateY(-4%) scale(1.12)}
+.kies-dier.gekozen::after{content:"";position:absolute;left:10%;right:10%;bottom:-6%;height:10%;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(246,185,59,.75),rgba(246,185,59,0));z-index:-1}
+.kies-ok{position:absolute;left:50%;bottom:calc(8% + min(38vh,22vw) + 7vh);transform:translateX(-50%)}
+
+/* grote ronde knop */
+.bigbtn{display:inline-grid;place-items:center;min-width:clamp(80px,14vmin,130px);height:clamp(80px,14vmin,130px);border-radius:999px;
+  background:var(--ok);color:#fff;font-size:clamp(28px,5vmin,46px);font-weight:800;padding-inline:0;width:clamp(80px,14vmin,130px);
+  box-shadow:0 6px 0 #3f7434, 0 10px 18px rgba(0,0,0,.18);border:4px solid #fff;transition:transform .1s}
+.bigbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #3f7434}
+.bigbtn svg{width:55%;height:55%}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.08)}}
+.bigbtn.pulse{animation-name:pulse2}
+@keyframes pulse2{50%{transform:scale(1.08)}}
+
+/* ---------- naam ---------- */
+#s-naam{background-image:url(img/achtergrond-kiezen.webp)}
+.naam-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:4vw;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));flex-wrap:wrap}
+.naam-dier{height:min(52vh,40vw)}
+.naam-dier img{height:100%}
+.kaart{background:var(--paper);border:3px solid var(--line);border-radius:28px;padding:22px 24px;
+  box-shadow:0 8px 0 rgba(138,90,59,.25);display:flex;flex-direction:column;gap:14px;width:min(420px,100%);align-items:center}
+.kaart label{font-size:15px;font-weight:700;color:var(--muted);letter-spacing:.02em;align-self:flex-start}
+.kaart input[type=text]{width:100%;font:inherit;font-size:30px;font-weight:700;color:var(--ink);text-align:center;
+  border:3px solid var(--paper-2);background:#fff;border-radius:18px;padding:6px 12px;outline:none;user-select:text;-webkit-user-select:text}
+.kaart input[type=text]:focus{border-color:var(--sun)}
+.mic-rij{display:flex;gap:16px;align-items:center}
+.rondje{width:clamp(72px,12vmin,96px);height:clamp(72px,12vmin,96px);border-radius:50%;display:grid;place-items:center;
+  border:4px solid #fff;box-shadow:0 5px 0 rgba(0,0,0,.18)}
+.rondje svg{width:52%;height:52%}
+.rondje.mic{background:#e8735f}
+.rondje.mic.opnemen{animation:rec 1s infinite}
+@keyframes rec{50%{box-shadow:0 0 0 14px rgba(232,115,95,.25),0 5px 0 rgba(0,0,0,.18)}}
+.rondje.speel{background:#6fb3d2}
+.rondje[disabled]{opacity:.35}
+.klein{font-size:14px;color:var(--muted);text-align:center;line-height:1.35;max-width:34ch}
+
+/* ---------- erf ---------- */
+#s-erf{background-image:url(img/achtergrond-erf-dag.webp)}
+#s-erf.wei{background-image:url(img/achtergrond-wei.webp)}
+#s-erf.stal{background-image:url(img/achtergrond-kiezen.webp)}
+#s-erf .vloer,#s-erf .bord{transition:opacity .35s}
+#s-erf.wissel .vloer{opacity:0}
+.vloer{position:absolute;left:0;right:0;bottom:calc(var(--tool) + 34px + env(safe-area-inset-bottom,0px));height:0}
+.kudde{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;gap:clamp(4px,2.4vw,40px);pointer-events:none}
+.dier{position:relative;pointer-events:auto;cursor:pointer;transform-origin:50% 100%;transition:height .4s ease;isolation:isolate}
+.dier .lagen{position:relative;height:100%;transform-origin:50% 100%}
+.dier .lagen img{height:100%;width:auto;display:block;filter:drop-shadow(0 8px 5px rgba(60,80,30,.22))}
+.dier .lagen img.over{position:absolute;left:0;top:0;opacity:0;transition:opacity .25s}
+.dier.actief::before{content:"";position:absolute;left:-4%;right:-4%;bottom:-8%;height:20%;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,236,150,1),rgba(255,236,150,.6) 60%,rgba(255,236,150,0));z-index:-1}
+.dier.actief .lagen img.basis{filter:drop-shadow(0 0 6px rgba(255,250,215,.95)) drop-shadow(0 8px 5px rgba(60,80,30,.22))}
+.dier.hop{animation:hop .5s ease-out}
+.dier.wiebel{animation:wiebel .6s ease-in-out}
+.dier.springen{animation:springen .45s ease-in-out infinite}
+.dier.adem .lagen{animation:adem 3.2s ease-in-out infinite}
+@keyframes hop{30%{transform:translateY(-10%) scaleY(1.04)}60%{transform:translateY(0) scaleY(.96)}}
+@keyframes wiebel{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes springen{50%{transform:translateY(-8%)}}
+@keyframes adem{50%{transform:scaleY(1.018)}}
+
+.bak{position:absolute;bottom:-1%;width:var(--bakw,min(18vw,26vh))}
+.bak img{width:100%;height:auto;filter:drop-shadow(0 6px 4px rgba(60,80,30,.2))}
+#trog{left:3%}
+#drinkbak{right:3%}
+.bak.vol{animation:plof .4s ease-out}
+@keyframes plof{40%{transform:scale(1.1,.92)}}
+
+/* wolkje per dier */
+.wolk{position:absolute;left:60%;bottom:86%;width:48%;min-width:74px;aspect-ratio:1.25;transform-origin:0% 100%;animation:zweef 3s ease-in-out infinite;z-index:2}
+.wolk svg{position:absolute;inset:0;width:100%;height:100%}
+.wolk .ico{position:absolute;left:21%;top:12%;width:58%;height:56%;display:grid;place-items:center}
+.wolk .ico img,.wolk .ico svg{max-width:100%;max-height:100%;position:static;width:auto;height:auto;filter:none}
+.wolk .ico svg{width:100%;height:100%}
+.wolk.verschijn{animation:wolkin .4s ease-out,zweef 3s ease-in-out .4s infinite}
+@keyframes zweef{50%{transform:translateY(-6%)}}
+@keyframes wolkin{from{transform:scale(.2);opacity:0}}
+
+/* bovenbalk */
+.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;z-index:21;
+  padding-top:max(12px,env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.top>*{pointer-events:auto}
+.links,.rechts{display:flex;gap:10px;align-items:flex-start}
+.icoknop{width:clamp(54px,9vmin,78px);height:clamp(54px,9vmin,78px);border-radius:50%;background:var(--paper);border:3px solid #fff;
+  box-shadow:0 4px 0 rgba(91,58,36,.2);display:grid;place-items:center;position:relative;flex:none}
+.icoknop>svg:not(.ring){width:58%;height:58%}
+.icoknop svg.ring{position:absolute;inset:-7px;width:calc(100% + 14px);height:calc(100% + 14px);transform:rotate(-90deg);pointer-events:none}
+#vriend .nr{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;color:#fff;font-size:clamp(20px,3.6vmin,30px);
+  padding-bottom:6%;text-shadow:0 1px 2px rgba(150,60,70,.6);font-variant-numeric:tabular-nums}
+#vriend>svg:not(.ring){width:72%;height:72%}
+#doel img{width:80%;height:80%;object-fit:contain;filter:brightness(0) opacity(.25);transition:filter .5s}
+#doel.klaar{background:#fff3c4;animation:pulse2 1.2s ease-in-out infinite}
+#doel.klaar img{filter:none}
+#pot{display:flex;align-items:center;gap:8px;background:var(--paper);border:3px solid #fff;border-radius:999px;height:clamp(54px,9vmin,78px);box-sizing:border-box;
+  padding:0 18px 0 6px;box-shadow:0 4px 0 rgba(91,58,36,.2);font-size:clamp(26px,4.6vmin,40px);font-weight:800;font-variant-numeric:tabular-nums}
+#pot .zon{width:clamp(40px,7vmin,60px);height:clamp(40px,7vmin,60px)}
+#pot.bonk{animation:bonk .35s}
+@keyframes bonk{50%{transform:scale(1.15)}}
+.bonk{animation:bonk .35s}
+.dier.wolk-links .wolk{left:auto;right:60%;transform-origin:100% 100%}
+.dier.wolk-links .wolk>svg{transform:scaleX(-1)}
+#ouderknop{width:44px;height:44px;border-radius:50%;background:rgba(255,248,236,.55);display:grid;place-items:center;position:relative;flex:none}
+#ouderknop svg.tand{width:60%;height:60%;opacity:.55}
+#ouderknop svg.ring{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);transform:rotate(-90deg)}
+
+/* gereedschap */
+.balk{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:clamp(6px,1.6vw,22px);
+  padding-top:10px;padding-bottom:max(14px,env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  transition:transform .4s}
+.balk.weg{transform:translateY(130%)}
+.tool{width:var(--tool);height:var(--tool);border-radius:28%;background:var(--paper);border:4px solid #fff;
+  box-shadow:0 6px 0 rgba(91,58,36,.25);display:grid;place-items:center;position:relative;transition:transform .12s}
+.tool:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(91,58,36,.25)}
+.tool img,.tool svg{width:72%;height:72%;object-fit:contain}
+.tool.nodig::after{content:"";position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--barn);border:3px solid #fff}
+.tool.actief{background:#ffe9a8;transform:translateY(-6px)}
+.tool.plek{overflow:visible;margin-left:clamp(6px,2vw,28px);background:#fff}
+.tool.plek img{width:100%;height:100%;object-fit:cover;border-radius:22%}
+.tool.uit{opacity:.45}
+#balk[data-plek=erf] [data-plek=stal],#balk[data-plek=stal] [data-plek=erf]{display:none}
+.miniwolk{position:absolute;left:50%;bottom:calc(100% + 10px);width:calc(var(--tool)*0.95);height:calc(var(--tool)*0.75);transform:translateX(-50%);
+  background:#fff;border:3px solid var(--line);border-radius:50%;display:grid;place-items:center;animation:zweef 2.4s ease-in-out infinite;pointer-events:none}
+.miniwolk::after{content:"";position:absolute;left:44%;bottom:-12px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--line)}
+.miniwolk img,.miniwolk svg{width:62%!important;height:62%!important;object-fit:contain;border-radius:0!important}
+
+/* lagen bovenop */
+.laag{position:absolute;inset:0;pointer-events:none}
+.vlieg{position:absolute;z-index:30;pointer-events:none;transition:transform .7s cubic-bezier(.5,-0.3,.6,1),opacity .3s}
+.deeltje{position:absolute;pointer-events:none;z-index:25;animation:op 1.2s ease-out forwards}
+@keyframes op{to{transform:translate(var(--dx),var(--dy)) scale(.6);opacity:0}}
+.confetti{position:absolute;top:-4%;width:14px;height:20px;border-radius:3px;animation:val linear forwards;z-index:26}
+@keyframes val{to{transform:translateY(115vh) rotate(720deg)}}
+#borstelcursor{position:absolute;width:min(14vh,14vw);z-index:28;pointer-events:none;transform:translate(-50%,-60%) rotate(-20deg)}
+.zzz{position:absolute;font-weight:800;color:#fff;font-size:clamp(28px,5vmin,48px);animation:zzz 2.4s ease-out infinite;text-shadow:0 2px 6px rgba(0,0,0,.25)}
+@keyframes zzz{from{transform:translate(0,0) scale(.6);opacity:0}30%{opacity:1}to{transform:translate(40px,-90px) scale(1.2);opacity:0}}
+#donker{position:absolute;inset:0;background:radial-gradient(circle at 50% 70%,rgba(29,43,74,.35),rgba(29,43,74,.88));opacity:0;transition:opacity .8s;pointer-events:none;z-index:20}
+#donker.aan{opacity:1}
+
+/* klaar / rust / nacht panelen */
+.bord{position:absolute;left:50%;top:max(14%,calc(env(safe-area-inset-top,0px) + 76px));transform:translateX(-50%);background:var(--paper);border:4px solid #fff;border-radius:32px;
+  padding:14px 26px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 0 rgba(91,58,36,.2);z-index:22;max-width:calc(100% - 32px)}
+.bord svg,.bord img{width:clamp(48px,9vmin,80px);height:clamp(48px,9vmin,80px);flex:none;object-fit:contain}
+.bord .t{font-size:clamp(22px,4.2vmin,38px);font-weight:800;line-height:1.1}
+.bord.in{animation:bordin .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bordin{from{transform:translateX(-50%) scale(.3);opacity:0}}
+
+/* speeltjes kiezen */
+#speelkeus{position:absolute;left:0;right:0;bottom:calc(var(--tool) + 48px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:18px;z-index:24}
+#speelkeus button{width:calc(var(--tool)*1.15);height:calc(var(--tool)*1.15);border-radius:50%;background:var(--paper);border:4px solid #fff;box-shadow:0 6px 0 rgba(91,58,36,.25);display:grid;place-items:center;animation:bordin2 .3s ease-out backwards}
+#speelkeus button:nth-child(2){animation-delay:.06s}#speelkeus button:nth-child(3){animation-delay:.12s}
+#speelkeus img{width:70%;height:70%;object-fit:contain}
+@keyframes bordin2{from{transform:translateY(40px) scale(.4);opacity:0}}
+.speeltje{position:absolute;z-index:23;pointer-events:none}
+
+/* start-tik */
+#starttik{position:absolute;inset:0;display:grid;place-items:center;z-index:40;background:rgba(207,232,242,.25)}
+
+/* ouderhoek */
+#ouder{position:absolute;inset:0;z-index:50;background:rgba(60,40,25,.55);display:flex;align-items:center;justify-content:center;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.paneel{background:var(--paper);border-radius:24px;border:3px solid var(--line);width:min(560px,100%);max-height:100%;overflow:auto;
+  padding:20px 22px;display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.4;user-select:text;-webkit-user-select:text}
+.paneel h2{font-size:26px;margin:0;line-height:1.1;text-wrap:balance}
+.paneel h3{font-size:13px;margin:6px 0 0;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.rij{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--paper-2)}
+.rij>span{min-width:0}
+.rij select,.rij input{font:inherit;font-size:16px;border:2px solid var(--paper-2);border-radius:10px;padding:4px 8px;background:#fff;color:var(--ink)}
+.knopjes{display:flex;gap:8px;flex-wrap:wrap}
+.pk{background:var(--paper-2);border-radius:12px;padding:8px 14px;font-weight:700;font-size:15px}
+.pk.hoofd{background:var(--ok);color:#fff}
+.pk.gevaar{background:#e8735f;color:#fff}
+.som{font-size:44px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+.toetsen{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.toetsen button{background:var(--paper-2);border-radius:12px;font-size:26px;font-weight:800;padding:10px 0}
+.schakel{width:58px;height:32px;border-radius:999px;background:#d9cbb6;position:relative;flex:none;transition:background .2s}
+.schakel::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.schakel[aria-checked=true]{background:var(--ok)}
+.schakel[aria-checked=true]::after{transform:translateX(26px)}
+.status{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.status div{background:#fff;border-radius:12px;padding:6px 8px;font-size:13px}
+.status b{display:block;font-size:12px;color:var(--muted);font-weight:700}
+.meter{height:8px;border-radius:4px;background:var(--paper-2);overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--ok)}
+
+/* opdrachtje */
+#opdracht{position:absolute;inset:0;z-index:45;background:rgba(60,40,25,.38);display:flex;align-items:center;justify-content:center;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.okaart{background:var(--paper);border:5px solid #fff;border-radius:40px;box-shadow:0 10px 0 rgba(91,58,36,.22),0 20px 40px rgba(0,0,0,.18);
+  padding:18px 26px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;width:min(460px,100%);animation:bordin2 .45s cubic-bezier(.3,1.5,.5,1)}
+.okaart .boven{display:flex;align-items:flex-end;gap:10px}
+.okaart .vrager{height:clamp(84px,17vmin,140px);width:auto}
+.okaart .groot{width:clamp(120px,26vmin,190px);aspect-ratio:1;max-width:100%;background:#fff;border-radius:30px;border:4px solid var(--paper-2);
+  display:grid;place-items:center;box-shadow:inset 0 -6px 0 var(--paper-2)}
+.okaart .groot svg{width:74%;height:74%}
+.okaart .label{font-size:15px;color:var(--muted);font-weight:700;letter-spacing:.02em;text-align:center}
+.oknoppen{display:flex;gap:28px;align-items:center}
+.bigbtn.nee{background:#cdbba5;box-shadow:0 6px 0 #a58f77,0 10px 18px rgba(0,0,0,.14);width:clamp(68px,11vmin,100px);min-width:0;height:clamp(68px,11vmin,100px)}
+#opdrknop{background:#fff3c4}
+#opdrknop svg.op{width:64%;height:64%}
+#opdrknop::after{content:"";position:absolute;top:-4px;right:-4px;width:18px;height:18px;border-radius:50%;background:var(--sun-deep);border:3px solid #fff;animation:pulse2 1.2s infinite}
+
+/* inspreekhoek en lijsten in de ouderhoek */
+.uitleg{margin:0;color:var(--muted);font-size:15px;line-height:1.45;max-width:60ch}
+.zinrij{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;background:#fff;border:2px solid var(--paper-2)}
+.zinrij.heeft{border-color:#bcd9b0;background:#f4fbf0}
+.zinrij .zt{flex:1;min-width:0;font-size:16px;line-height:1.3}
+.zinrij .zk{display:flex;gap:6px;flex:none}
+.rk{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--paper-2)}
+.rk svg{width:52%;height:52%}
+.rk.rec{background:#e8735f}
+.rk.rec.opnemen{animation:rec 1s infinite;background:#c9463a}
+.rk.play{background:#6fb3d2}
+.rk[disabled]{opacity:.3}
+.voortgang{height:10px;border-radius:5px;background:var(--paper-2);overflow:hidden}
+.voortgang i{display:block;height:100%;background:var(--ok)}
+.oprij{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px dashed var(--paper-2)}
+.oprij .oico{width:40px;height:40px;flex:none}
+.oprij>span{flex:1;min-width:0}
+.eigen-in{display:flex;gap:8px;flex-wrap:wrap}
+.eigen-in input{flex:1;min-width:180px;font:inherit;font-size:16px;border:2px solid var(--paper-2);border-radius:10px;padding:6px 10px;background:#fff;color:var(--ink)}
+.melding{background:#fde7e2;border-radius:12px;padding:8px 12px;font-size:15px}
+
+@media (orientation: portrait){
+  .kies-rij{display:grid;grid-template-columns:repeat(2,auto);justify-content:center;row-gap:2vh;bottom:6%}
+  .kies-dier{height:min(22vh,36vw)}
+  .kies-ok{bottom:calc(6% + min(22vh,36vw)*2 + 2vh + 5vh)}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- kiezen -->
+  <section class="screen" id="s-kies" hidden>
+    <button class="icoknop" id="kiesterug" hidden aria-label="Terug naar de boerderij">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#5b3a24" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="kies-rij" id="kiesrij"></div>
+    <div class="kies-ok" hidden id="kiesok"><button class="bigbtn pulse" id="kiesokknop" aria-label="Dit dier kiezen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></button></div>
+  </section>
+
+  <!-- naam -->
+  <section class="screen" id="s-naam" hidden>
+    <div class="naam-wrap">
+      <div class="naam-dier"><img id="naamimg" alt=""></div>
+      <div class="kaart">
+        <label for="naaminput">Naam van het dier (ouder typt)</label>
+        <input type="text" id="naaminput" maxlength="18" autocomplete="off" placeholder="Bijv. Bertha">
+        <div class="mic-rij">
+          <button class="rondje mic" id="micknop" aria-label="Naam inspreken">
+            <svg viewBox="0 0 24 24" fill="#fff"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M12 17.5v3.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+          <button class="rondje speel" id="naamspeel" aria-label="Opname afspelen" disabled>
+            <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        </div>
+        <p class="klein" id="micuitleg">Druk op de rode knop en laat je kind de naam zeggen. Lukt dat niet, dan zegt het dier de getypte naam.</p>
+        <button class="bigbtn" id="naamok" aria-label="Klaar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- erf -->
+  <section class="screen" id="s-erf" hidden>
+    <div class="vloer" id="vloer">
+      <div class="bak" id="trog"><img id="trogimg" src="img/voerbak-leeg.webp" alt=""></div>
+      <div class="bak" id="drinkbak"><img id="drinkimg" src="img/drinkbak-leeg.webp" alt=""></div>
+      <div class="kudde" id="kudde"></div>
+    </div>
+
+    <div id="donker"></div>
+    <div class="laag" id="fx"></div>
+
+    <div class="top">
+      <div class="links">
+        <button class="icoknop" id="herhaal" aria-label="Nog een keer horen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#5b3a24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" fill="#f6b93b"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+        <button class="icoknop" id="vriend" aria-label="Vriendschap">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#hartje"/></svg><span class="nr" id="vriendnr">0</span>
+          <svg class="ring" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="4"/><circle id="vriendring" cx="26" cy="26" r="23" fill="none" stroke="#e98a9a" stroke-width="4.5" stroke-dasharray="144.5" stroke-dashoffset="144.5" stroke-linecap="round"/></svg>
+        </button>
+        <button class="icoknop" id="opdrknop" hidden aria-label="Je opdrachtje"></button>
+      </div>
+      <div class="rechts">
+        <button class="icoknop" id="doel" aria-label="Sparen voor een nieuw dier"><img id="doelimg" alt="">
+          <svg class="ring" viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="4"/><circle id="doelring" cx="26" cy="26" r="23" fill="none" stroke="#f6b93b" stroke-width="4.5" stroke-dasharray="144.5" stroke-dashoffset="144.5" stroke-linecap="round"/></svg>
+        </button>
+        <div id="pot" aria-label="Zonnetjes"><svg class="zon" viewBox="0 0 64 64" aria-hidden="true"><use href="#zonnetje"/></svg><span id="potgetal">0</span></div>
+        <button id="ouderknop" aria-label="Ouderhoek, houd ingedrukt">
+          <svg class="tand" viewBox="0 0 24 24" fill="#5b3a24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.4 2.1l-1.9-.4a6.9 6.9 0 0 0-.7-1.7l1.1-1.6-1.8-1.8-1.6 1.1a6.9 6.9 0 0 0-1.7-.7l-.4-1.9h-2.6l-.4 1.9a6.9 6.9 0 0 0-1.7.7L7.1 5.1 5.3 6.9l1.1 1.6a6.9 6.9 0 0 0-.7 1.7l-1.9.4v2.6l1.9.4c.2.6.4 1.2.7 1.7l-1.1 1.6 1.8 1.8 1.6-1.1c.5.3 1.1.5 1.7.7l.4 1.9h2.6l.4-1.9c.6-.2 1.2-.4 1.7-.7l1.6 1.1 1.8-1.8-1.1-1.6c.3-.5.5-1.1.7-1.7l1.9-.4z"/></svg>
+          <svg class="ring" viewBox="0 0 52 52"><circle id="ouderring" cx="26" cy="26" r="23" fill="none" stroke="#f6b93b" stroke-width="5" stroke-dasharray="144.5" stroke-dashoffset="144.5" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <nav class="balk" id="balk" data-plek="erf" aria-label="Verzorgen">
+      <button class="tool" data-act="schoon" data-plek="erf" aria-label="Borstelen"><img src="img/borstel.webp" alt=""></button>
+      <button class="tool" data-act="knuffel" data-plek="erf" aria-label="Aaien"><svg viewBox="0 0 64 64"><use href="#hartje"/></svg></button>
+      <button class="tool" data-act="spelen" data-plek="erf" aria-label="Spelen"><img src="img/speeltje-bal.webp" alt=""></button>
+      <button class="tool" data-act="trucje" data-plek="erf" aria-label="Trucje doen" hidden><svg viewBox="0 0 24 24"><use href="#ster"/></svg></button>
+      <button class="tool plek" data-act="naarstal" data-plek="erf" aria-label="Naar de stal"><img src="img/icoon-stal.webp" alt=""><span class="miniwolk" id="wolkstal" hidden></span></button>
+      <button class="tool" data-act="honger" data-plek="stal" aria-label="Eten geven"><img id="toolvoer" src="img/voerbak-hooi.webp" alt=""></button>
+      <button class="tool" data-act="dorst" data-plek="stal" aria-label="Water geven"><img src="img/gieter.webp" alt=""></button>
+      <button class="tool" data-act="slaap" data-plek="stal" aria-label="Slapen"><img src="img/lamp-aan.webp" alt=""></button>
+      <button class="tool plek" data-act="naarbuiten" data-plek="stal" aria-label="Naar buiten"><img src="img/icoon-buiten.webp" alt=""><span class="miniwolk" id="wolkbuiten" hidden></span></button>
+    </nav>
+    <div id="speelkeus" hidden></div>
+    <div id="bord" class="bord" hidden></div>
+    <div id="starttik" hidden><button class="bigbtn pulse" id="startknop" aria-label="Beginnen">
+      <svg viewBox="0 0 24 24" fill="#fff"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
+  </section>
+
+  <div id="opdracht" hidden>
+    <div class="okaart" role="dialog" aria-label="Opdrachtje">
+      <div class="boven"><img class="vrager" id="opvrager" alt=""></div>
+      <button class="groot" id="opgroot" aria-label="Nog een keer horen"></button>
+      <div class="label" id="oplabel"></div>
+      <div class="oknoppen">
+        <button class="bigbtn nee" id="opnee" aria-label="Nu niet"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <button class="bigbtn" id="opja" aria-label="Ja, ik doe het!"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <div id="ouder" hidden></div>
+</div>
+
+<template id="wolktpl"><div class="wolk" hidden><svg viewBox="0 0 125 100"><g fill="#fff" stroke="#8a5a3b" stroke-width="2.5">
+  <circle cx="8" cy="96" r="4"/><circle cx="18" cy="84" r="6.5"/>
+  <path d="M34 78c-14 0-20-14-12-24-8-12 4-28 18-22 4-16 26-20 34-8 10-12 32-6 32 10 14 4 14 26 0 30 0 14-20 18-28 10-8 10-30 10-36 0-4 6-6 4-8 4z"/></g></svg><div class="ico"></div></div></template>
+
+<!-- gedeelde tekeningen (tijdelijk tot de echte plaatjes er zijn) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="zonnetje">
+      <g stroke="#e8892a" stroke-width="3" stroke-linecap="round">
+        <path d="M32 3v8M32 53v8M3 32h8M53 32h8M11.5 11.5l5.6 5.6M46.9 46.9l5.6 5.6M11.5 52.5l5.6-5.6M46.9 17.1l5.6-5.6"/></g>
+      <circle cx="32" cy="32" r="17" fill="#f6b93b" stroke="#c97a2b" stroke-width="2"/>
+      <path d="M24 30q2.5-3 5 0M35 30q2.5-3 5 0" fill="none" stroke="#7a4a22" stroke-width="2" stroke-linecap="round"/>
+      <path d="M26 36q6 6 12 0" fill="none" stroke="#7a4a22" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="23" cy="36" r="2.6" fill="#f08a7a" opacity=".7"/><circle cx="41" cy="36" r="2.6" fill="#f08a7a" opacity=".7"/>
+    </g>
+    <path id="hartje" d="M32 55C14 42 6 33 6 22 6 13 13 7 21 7c5 0 9 3 11 7 2-4 6-7 11-7 8 0 15 6 15 15 0 11-8 20-26 33z" fill="#f2a1ad" stroke="#b9606d" stroke-width="2.5"/>
+    <path id="ster" d="M12 2l2.6 6.6L21 9.3l-5 4.4 1.6 6.8L12 17l-5.6 3.5L8 13.7 3 9.3l6.4-.7z" fill="#ffd95a" stroke="#d9a21f" stroke-width="1.3" stroke-linejoin="round"/>
+    <g id="op-tekening" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><path d="M8 58c10-5 22 3 34-2" fill="none" stroke="#e8735f" stroke-linecap="round"/><path d="M44 8l12 12-28 28-12-12z" fill="#f6b93b"/><path d="M16 36l12 12-15 4z" fill="#f3d9b1"/><path d="M13 52l1.6-6 4.4 4.4z" fill="#5b3a24"/><path d="M38 14l12 12" fill="none"/></g>
+    <g id="op-knuffels" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><path d="M8 30L32 10l24 20v26H8z" fill="#d9604c"/><path d="M4 32L32 8l28 24" fill="none" stroke="#6e4428" stroke-width="4" stroke-linecap="round"/><path d="M22 56V38h20v18z" fill="#fff8ec"/><path d="M22 38l20 18M42 38L22 56" fill="none"/><circle cx="32" cy="27" r="4" fill="#fff8ec"/></g>
+    <g id="op-geluid" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><path d="M8 12h48v30H30L18 54V42H8z" fill="#fff"/><path d="M18 27q3.5-7 7 0t7 0t7 0t7 0" fill="none" stroke="#6fb3d2" stroke-width="3.5" stroke-linecap="round"/></g>
+    <g id="op-tafel" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><circle cx="38" cy="34" r="19" fill="#fff"/><circle cx="38" cy="34" r="11" fill="#f6e7cf"/><path d="M12 10v12q0 6 4 6t4-6V10M16 28v26" fill="none" stroke-linecap="round"/><path d="M16 10v10" fill="none" stroke-linecap="round"/></g>
+    <g id="op-opruimen" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><circle cx="22" cy="17" r="8" fill="#e8735f"/><path d="M38 6l9 14H29z" fill="#7fb069"/><path d="M10 30h44v26H10z" fill="#6fb3d2"/><path d="M6 24h52v10H6z" fill="#f6b93b"/><path d="M26 44h12" stroke-linecap="round"/></g>
+    <g id="op-dansje" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"><path d="M24 46V16l28-7v30" fill="none" stroke="#7a5aa8" stroke-width="4"/><path d="M24 16l28-7v8l-28 7z" fill="#b48ad6" stroke="#7a5aa8"/><ellipse cx="17" cy="46" rx="8" ry="6" fill="#b48ad6"/><ellipse cx="45" cy="39" rx="8" ry="6" fill="#b48ad6"/></g>
+    <g id="op-blaadje" stroke="#5c8a46" stroke-width="2.5" stroke-linejoin="round"><path d="M12 52C12 24 30 10 56 8c-2 26-16 44-44 44z" fill="#9ccc7e"/><path d="M12 52L42 22M26 38l-2-10M34 30l8 2" fill="none" stroke-linecap="round"/></g>
+    <g id="goudzon">
+      <g stroke="#d99a14" stroke-width="3" stroke-linecap="round"><path d="M32 3v8M32 53v8M3 32h8M53 32h8M11.5 11.5l5.6 5.6M46.9 46.9l5.6 5.6M11.5 52.5l5.6-5.6M46.9 17.1l5.6-5.6"/></g>
+      <circle cx="32" cy="32" r="17" fill="#ffd84a" stroke="#b9820f" stroke-width="2.5"/><circle cx="26" cy="25" r="5" fill="#fff6c9" opacity=".8"/>
+      <path d="M24 30q2.5-3 5 0M35 30q2.5-3 5 0" fill="none" stroke="#7a4a22" stroke-width="2" stroke-linecap="round"/>
+      <path d="M26 36q6 6 12 0" fill="none" stroke="#7a4a22" stroke-width="2" stroke-linecap="round"/>
+    </g>
+    <g id="maan"><path d="M40 8a24 24 0 1 0 16 38A20 20 0 0 1 40 8z" fill="#f7d774" stroke="#c99a2e" stroke-width="2.5"/>
+      <path d="M30 30q2 2 4 0" fill="none" stroke="#7a5a22" stroke-width="2" stroke-linecap="round"/></g>
+  </defs>
+</svg>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= gegevens ================= */
+const DIEREN = {
+  koe:    {voer:"hooi",    pitch:0.75, rate:0.92, geluid:"Boeeeh!",      intro:"Hoi! Ik ben een koe. Boeeeh!",      naam:"koe"},
+  kip:    {voer:"graan",   pitch:1.7,  rate:1.05, geluid:"Tok tok tok!", intro:"Hoi! Ik ben een kip. Tok tok tok!", naam:"kip"},
+  varken: {voer:"groente", pitch:1.25, rate:1.0,  geluid:"Knor knor!",   intro:"Hoi! Ik ben een varken. Knor knor!", naam:"varken"},
+  schaap: {voer:"hooi",    pitch:1.45, rate:0.95, geluid:"Bèèèh!",       intro:"Hoi! Ik ben een schaap. Bèèèh!",    naam:"schaap"}
+};
+const SOORTEN = ["koe","kip","varken","schaap"];
+const BEHOEFTEN = ["honger","dorst","schoon","knuffel","spelen","slaap"];
+// hoeveel punten per uur een behoefte zakt (100 = helemaal goed)
+const ZAK = {honger:13, dorst:15, schoon:7, knuffel:12, spelen:10, slaap:6};
+const GOED = 70;        // vanaf hier is een behoefte "goed"
+const PLAATJE = {honger:"04-honger", dorst:"05-dorst", schoon:"06-vies", slaap:"07-slaperig", spelen:"09-spelen", knuffel:"02-sip"};
+const ZIN = {
+  nodig:  {honger:"Ik heb zo'n honger!", dorst:"Ik heb dorst!", schoon:"Ik ben helemaal vies!", knuffel:"Wil je mij aaien?", spelen:"Ik wil spelen!", slaap:"Ik ben zo moe."},
+  gedaan: {honger:"Mmm, lekker!", dorst:"Slurp! Dat was fijn.", schoon:"Ik ben weer helemaal schoon!", knuffel:"Hihi, dat kriebelt!", spelen:"Wat leuk! Nog een keer!", slaap:"Ik ben weer wakker!"},
+  al:     {honger:"Ik zit nog helemaal vol!", dorst:"Ik heb geen dorst.", schoon:"Ik ben al schoon!", knuffel:"Ik vind aaien altijd fijn!", spelen:"Ik heb net gespeeld.", slaap:"Ik ben nog niet moe!"}
+};
+const BEWAAR = "boerderijdieren-v1";
+// toonhoogte van een ingesproken zin per dier (1 = je eigen stem)
+const TOON = {koe:0.84, kip:1.32, varken:1.12, schaap:1.2};
+const OPDRACHTEN = [
+  {id:"tekening", label:"Tekening maken",          ico:"op-tekening", tekst:"Wil je een tekening van mij maken?"},
+  {id:"knuffels", label:"Knuffelboerderij bouwen", ico:"op-knuffels", tekst:"Kun je met je knuffels ook een boerderij bouwen?"},
+  {id:"geluid",   label:"Dierengeluid nadoen",     ico:"op-geluid",   tekst:null},
+  {id:"tafel",    label:"Helpen met tafel dekken", ico:"op-tafel",    tekst:"Help je papa of mama vandaag met de tafel dekken?"},
+  {id:"opruimen", label:"Speelgoed opruimen",      ico:"op-opruimen", tekst:"Kun je je speelgoed opruimen? Dan is jouw kamer ook zo netjes als mijn stal!"},
+  {id:"dansje",   label:"Dansje doen",             ico:"op-dansje",   tekst:"Kun jij een vrolijk dansje doen?"},
+  {id:"knuffel",  label:"Iemand een knuffel geven",ico:"hartje",      tekst:"Wil je iemand een dikke knuffel geven?"},
+  {id:"blaadje",  label:"Een blaadje zoeken",      ico:"op-blaadje",  tekst:"Kun je buiten een mooi blaadje zoeken?"}
+];
+const GELUID_OPDRACHT = {koe:"Doe eens net als ik! Kun jij ook zo hard loeien?", kip:"Doe eens net als ik! Kun jij ook zo hard kakelen?",
+  varken:"Doe eens net als ik! Kun jij ook zo hard knorren?", schaap:"Doe eens net als ik! Kun jij ook zo hard blaten?"};
+const GOUD_WAARDE = 5;
+// [code, groep, tekst] voor de inspreekhoek; de computerstem gebruikt dezelfde tekst
+const ZINNEN = [
+  ["hoi-ikben","Kennismaken","Hoi! Ik ben"], ["hoera-ikben","Kennismaken","Hoera! Ik ben"], ["en-ikben","Kennismaken","En ik ben"],
+  ["zorgjij","Kennismaken","Zorg jij voor mij?"], ["zorgjeook","Kennismaken","Zorg je ook voor mij?"],
+  ["woonook","Kennismaken","Ik woon nu ook op jouw boerderij!"], ["kies-nieuw","Kennismaken","Welk dier komt erbij? Tik er maar op!"],
+  ["naam-vraag","Kennismaken","Hoe heet ik? Zeg mijn naam maar!"], ["naam-kort","Kennismaken","Hoe heet ik?"],
+  ["fijn","Begroeten","Wat fijn dat je er bent!"], ["gemist","Begroeten","Je bent er weer! Ik heb je zo gemist."],
+  ["gewacht","Begroeten","Hoi... ik heb op je gewacht."], ["weerblij","Begroeten","Je bent er weer! Nu ben ik weer blij."],
+  ["uitrusten-hoi","Begroeten","Hoi! We zijn lekker aan het uitrusten. Kom straks weer kijken!"],
+  ["naar-stal","Begroeten","Breng je me naar de stal?"], ["bak-leeg","Begroeten","Mijn bak in de stal is leeg!"],
+  ["nodig-honger","Wat ik nodig heb","Ik heb zo'n honger!"], ["nodig-dorst","Wat ik nodig heb","Ik heb dorst!"],
+  ["nodig-schoon","Wat ik nodig heb","Ik ben helemaal vies!"], ["nodig-knuffel","Wat ik nodig heb","Wil je mij aaien?"],
+  ["nodig-spelen","Wat ik nodig heb","Ik wil spelen!"], ["nodig-slaap","Wat ik nodig heb","Ik ben zo moe."],
+  ["gedaan-honger","Dankjewel","Mmm, lekker!"], ["gedaan-dorst","Dankjewel","Slurp! Dat was fijn."],
+  ["gedaan-schoon","Dankjewel","Ik ben weer helemaal schoon!"], ["gedaan-knuffel","Dankjewel","Hihi, dat kriebelt!"],
+  ["gedaan-spelen","Dankjewel","Wat leuk! Nog een keer!"], ["gedaan-slaap","Dankjewel","Ik ben weer wakker!"],
+  ["al-honger","Hoeft nu niet","Ik zit nog helemaal vol!"], ["al-dorst","Hoeft nu niet","Ik heb geen dorst."],
+  ["al-schoon","Hoeft nu niet","Ik ben al schoon!"], ["al-knuffel","Hoeft nu niet","Ik vind aaien altijd fijn!"],
+  ["al-spelen","Hoeft nu niet","Ik heb net gespeeld."], ["al-slaap","Hoeft nu niet","Ik ben nog niet moe!"],
+  ["al-blij","Hoeft nu niet","Ik ben al helemaal blij!"], ["wie-nog","Hoeft nu niet","Kijk eens, wie heeft er nog zorg nodig?"],
+  ["helemaal-blij","Hoeft nu niet","Ik ben helemaal blij!"], ["hihi-blij","Hoeft nu niet","Hihi! Ik ben helemaal blij."],
+  ["aai-maar","Spelen en verzorgen","Aai mij maar! Tik op mij."], ["borstel","Spelen en verzorgen","Borstel mij maar schoon! Wrijf over mij heen."],
+  ["welk-speeltje","Spelen en verzorgen","Met welk speeltje gaan we spelen?"], ["gooi-bal","Spelen en verzorgen","Gooi de bal maar!"],
+  ["in-stal","Spelen en verzorgen","We zijn in de stal!"], ["buiten","Spelen en verzorgen","Lekker buiten!"],
+  ["dutje","Slapen","Welterusten... even een dutje."], ["sst","Slapen","Sssst, ik slaap."],
+  ["nacht","Slapen","Het is nacht. Wij slapen. Welterusten!"], ["speeltijd-op","Slapen","We gaan nu slapen. Tot morgen!"],
+  ["speeltijd-moe","Slapen","We zijn moe. We gaan nu slapen. Tot morgen!"],
+  ["feest","Feest en vriendschap","Hoera! Ik ben helemaal blij!"], ["dankjewel","Feest en vriendschap","Dankjewel!"],
+  ["wei-een","Feest en vriendschap","Dankjewel! Ik ga lekker in de wei uitrusten. Kom straks weer kijken!"],
+  ["wei-alle","Feest en vriendschap","Dankjewel! We gaan lekker in de wei uitrusten. Kom straks weer kijken!"],
+  ["vriend-0","Feest en vriendschap","Maak mij helemaal blij, dan worden we vrienden!"],
+  ["vriend","Feest en vriendschap","Wij zijn vrienden! Maak mij nog vaker helemaal blij, dan krijg ik iets nieuws!"],
+  ["vriend-max","Feest en vriendschap","Wij zijn de allerbeste vrienden!"], ["niveau-max","Feest en vriendschap","Wij zijn nu de allerbeste vrienden!"],
+  ["niveau-speeltje","Feest en vriendschap","Wij zijn nog betere vrienden! Ik heb een nieuw speeltje gekregen. Kom je straks spelen?"],
+  ["niveau-trucje","Feest en vriendschap","Wij zijn nog betere vrienden! Ik heb een trucje geleerd. Kijk maar!"],
+  ["niveau-zon","Feest en vriendschap","Wij zijn nog betere vrienden! Hier zijn extra zonnetjes."],
+  ["sparen","Feest en vriendschap","Spaar nog wat zonnetjes, dan komt er een nieuw dier!"],
+  ["truc-buiging","Trucjes","Een buiginkje!"], ["truc-rondje","Trucjes","Kijk, ik draai een rondje!"], ["truc-dansje","Trucjes","Ik kan dansen!"],
+  ["truc-koprol","Trucjes","Een koprol! Hoepla!"], ["truc-hoog","Trucjes","Kijk hoe hoog ik spring!"],
+  ["opdracht-ja","Opdrachtjes","Joepie! Zeg het tegen papa of mama als het gelukt is."],
+  ["opdracht-nee","Opdrachtjes","Oké! Misschien een andere keer."], ["opdracht-weetjenog","Opdrachtjes","Weet je nog wat ik je vroeg?"],
+  ["opdracht-goud","Opdrachtjes","Wauw, wat goed van jou! Je krijgt een gouden zonnetje!"]
+];
+const NAAM_SOORT = {koe:"koe", kip:"kip", varken:"varken", schaap:"schaap"};
+
+const PLEK_VAN = {honger:"stal", dorst:"stal", slaap:"stal", schoon:"erf", knuffel:"erf", spelen:"erf"};
+// zonnetjes voor het 2e, 3e en 4e dier
+const PRIJS = [0, 30, 60, 100];
+// vriendschap: niveau L kost L+1 blije bezoekjes; hooguit 3 per dier per dag tellen mee
+const MAX_NIVEAU = 20, BLIJ_PER_DAG = 3;
+const BELONING = {
+  1:{speeltje:"touw"}, 2:{trucje:"buiging"}, 3:{speeltje:"emmer"}, 4:{trucje:"rondje"},
+  6:{trucje:"dansje"}, 8:{trucje:"koprol"}, 11:{trucje:"hoog"}
+};
+const TRUC_ZIN = {buiging:"truc-buiging", rondje:"truc-rondje", dansje:"truc-dansje", koprol:"truc-koprol", hoog:"truc-hoog"};
+const ICO = {honger:`<img src="img/voerbak-leeg.webp" alt="">`, dorst:`<img src="img/drinkbak-leeg.webp" alt="">`,
+  schoon:`<img src="img/borstel.webp" alt="">`, spelen:`<img src="img/speeltje-bal.webp" alt="">`,
+  slaap:`<img src="img/lamp-aan.webp" alt="">`, knuffel:`<svg viewBox="0 0 64 64"><use href="#hartje"/></svg>`};
+
+/* ================= opslag ================= */
+function nieuweStaat(){
+  return {v:2, dieren:[], actief:null, zonnen:0, laatsteTik:Date.now(), tijdVerschuiving:0,
+    instel:{verdriet:true, nachtVan:19, nachtTot:7, maxMin:20, geluid:true, stemVervormen:true},
+    speeltijd:{dag:"", sec:0}, opdracht:null, opdrLaatste:null, gouden:0, opdrInstel:{aan:true, uit:[], eigen:[]}};
+}
+function laad(){
+  let S = nieuweStaat();
+  try{
+    const r = localStorage.getItem(BEWAAR); if(!r) return S;
+    const o = JSON.parse(r); if(!o) return S;
+    if(o.v === 1){   // oude versie met één dier ombouwen
+      const d = o.dier;
+      o.dieren = d ? [Object.assign({id:"d1", klaar:!!o.klaar}, d)] : [];
+      o.actief = d ? "d1" : null; o.v = 2; delete o.dier; delete o.klaar;
+    }
+    if(o.v === 2) S = Object.assign(nieuweStaat(), o, {instel:Object.assign(nieuweStaat().instel, o.instel||{})});
+  }catch(e){}
+  for(const d of S.dieren){ d.vriendschap = d.vriendschap||0; d.blijVandaag = d.blijVandaag||{dag:"",n:0}; d.klaar = !!d.klaar; }
+  return S;
+}
+let S = laad();
+function bewaar(){ try{ localStorage.setItem(BEWAAR, JSON.stringify(S)); }catch(e){} }
+const nu = () => Date.now() + (S.tijdVerschuiving||0);
+const actief = () => S.dieren.find(d => d.id === S.actief) || S.dieren[0] || null;
+const dierMet = id => S.dieren.find(d => d.id === id);
+
+/* ================= tijd ================= */
+function isNacht(t){
+  const u = new Date(t).getHours(), v = S.instel.nachtVan, w = S.instel.nachtTot;
+  if(v===w) return false;
+  return v < w ? (u>=v && u<w) : (u>=v || u<w);
+}
+function tik(){
+  if(!S.dieren.length){ S.laatsteTik = nu(); return; }
+  let t = S.laatsteTik || nu(); const eind = nu();
+  if(eind - t > 14*864e5) t = eind - 14*864e5;
+  const stap = 10*60*1000;
+  while(t < eind){
+    const d = Math.min(stap, eind - t), uur = d/36e5, nacht = isNacht(t);
+    for(const dier of S.dieren) for(const b of BEHOEFTEN){
+      let z = ZAK[b]*uur;
+      if(nacht) z *= (b==="slaap" ? -3 : 0.35);   // 's nachts slaapt het dier en gaat alles langzamer
+      dier.b[b] = Math.max(0, Math.min(100, dier.b[b] - z));
+    }
+    t += d;
+  }
+  S.laatsteTik = eind;
+  for(const dier of S.dieren) if(dier.klaar && BEHOEFTEN.some(b => dier.b[b] < GOED)) dier.klaar = false;
+}
+function stemming(d){
+  if(!d || !S.instel.verdriet) return "blij";
+  const u = (nu() - d.laatsteZorg)/36e5;
+  return u >= 48 ? "verdrietig" : u >= 24 ? "sip" : "blij";
+}
+function dringendste(d, plek){
+  if(!d || d.klaar) return null;
+  let best = null;
+  for(const b of BEHOEFTEN) if((!plek || PLEK_VAN[b] === plek) && d.b[b] < GOED && (!best || d.b[b] < d.b[best])) best = b;
+  return best;
+}
+function tekort(d){ return BEHOEFTEN.reduce((s,b) => s + Math.max(0, GOED - d.b[b]), 0) + (stemming(d)!=="blij" ? 200 : 0); }
+const allesKlaar = () => S.dieren.length > 0 && S.dieren.every(d => d.klaar);
+function vandaag(){ const d = new Date(nu()); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+
+/* vriendschap */
+const nodigVoor = L => L*(L+3)/2;   // totaal aantal blije bezoekjes voor niveau L
+function niveau(d){ let L = 0; while(L < MAX_NIVEAU && nodigVoor(L+1) <= d.vriendschap) L++; return L; }
+function voortgang(d){ const L = niveau(d); if(L >= MAX_NIVEAU) return 1; return (d.vriendschap - nodigVoor(L)) / (L+2); }
+function beloningen(d){
+  const L = niveau(d), r = {speeltjes:["bal"], trucjes:[]};
+  for(let i=1;i<=L;i++){ const b = BELONING[i]; if(!b) continue; if(b.speeltje) r.speeltjes.push(b.speeltje); if(b.trucje) r.trucjes.push(b.trucje); }
+  return r;
+}
+
+/* ================= geluid ================= */
+let ac = null;
+function audio(){ if(!ac){ try{ ac = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(ac && ac.state==="suspended") ac.resume(); return ac; }
+function toon(f, dur, type, vol, slide){
+  if(!S.instel.geluid) return; const a = audio(); if(!a) return;
+  const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+  o.type = type||"sine"; o.frequency.setValueAtTime(f, t); if(slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+  g.gain.setValueAtTime(vol||0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur);
+}
+function ruis(dur, vol, freq){
+  if(!S.instel.geluid) return; const a = audio(); if(!a) return;
+  const n = a.createBuffer(1, a.sampleRate*dur, a.sampleRate), d = n.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i] = (Math.random()*2-1) * (1 - i/d.length);
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  f.type = "bandpass"; f.frequency.value = freq||1200; g.gain.value = vol||0.25;
+  s.buffer = n; s.connect(f).connect(g).connect(a.destination); s.start();
+}
+const SFX = {
+  plop(){ toon(520,.12,"sine",.22,880); },
+  ding(){ toon(1046,.18,"triangle",.16); setTimeout(()=>toon(1568,.25,"triangle",.12),90); },
+  knabbel(){ for(let i=0;i<4;i++) setTimeout(()=>ruis(.06,.35,2600),i*130); },
+  plons(){ ruis(.5,.25,900); toon(300,.25,"sine",.08,700); },
+  schrob(){ ruis(.12,.12,3500); },
+  boing(){ toon(220,.35,"sine",.2,660); },
+  hoera(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>toon(f,.28,"triangle",.16),i*120)); },
+  slaap(){ toon(440,.6,"sine",.12,220); },
+  tada(){ [392,523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>toon(f,.35,"triangle",.15),i*90)); }
+};
+
+/* ================= stem ================= */
+let stemmen = [];
+function laadStemmen(){ try{ stemmen = speechSynthesis.getVoices().filter(v=>/^nl/i.test(v.lang)); }catch(e){} }
+try{ laadStemmen(); speechSynthesis.onvoiceschanged = laadStemmen; }catch(e){}
+let laatsteZin = null, opnameAudio = null, spelend = null, zegBeurt = 0;
+// alle zinnen: vast + per dier + eigen opdrachtjes
+function alleZinnen(){
+  const lijst = ZINNEN.map(([code, groep, tekst]) => ({code, groep, tekst}));
+  for(const s of SOORTEN){
+    lijst.push({code:"intro-"+s, groep:"Per dier: "+s, tekst:DIEREN[s].intro});
+    lijst.push({code:"geluid-"+s, groep:"Per dier: "+s, tekst:DIEREN[s].geluid});
+    lijst.push({code:"opdracht-geluid-"+s, groep:"Per dier: "+s, tekst:GELUID_OPDRACHT[s]});
+  }
+  for(const o of OPDRACHTEN) if(o.tekst) lijst.push({code:"opdracht-"+o.id, groep:"Opdrachtjes", tekst:o.tekst});
+  for(const o of (S.opdrInstel.eigen||[])) lijst.push({code:"opdracht-eigen-"+o.id, groep:"Opdrachtjes", tekst:o.tekst});
+  return lijst;
+}
+function zinInfo(p){
+  if(typeof p !== "string") return null;
+  for(const z of alleZinnen()) if(z.code === p || z.tekst === p) return z;
+  return null;
+}
+/* ingesproken zinnen: op dit apparaat (IndexedDB) en uit stemmen.json */
+const lokaal = new Map(), uitBestand = new Map();
+function zetLokaal(code, blob){ const oud = lokaal.get(code); if(oud) URL.revokeObjectURL(oud.url); if(blob) lokaal.set(code, {blob, url:URL.createObjectURL(blob)}); else lokaal.delete(code); }
+const clipUrl = code => (lokaal.get(code) || {}).url || uitBestand.get(code) || null;
+function idb(){ return new Promise((res, rej) => { const r = indexedDB.open("boerderij-stemmen", 1); r.onupgradeneeded = () => r.result.createObjectStore("clips"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function clipZet(code, blob){
+  const db = await idb();
+  await new Promise((res, rej) => { const t = db.transaction("clips", "readwrite"); const st = t.objectStore("clips"); if(blob) st.put(blob, code); else st.delete(code); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  zetLokaal(code, blob);
+}
+async function clipsLaden(){
+  try{
+    const db = await idb();
+    await new Promise(res => { const req = db.transaction("clips").objectStore("clips").openCursor(); req.onsuccess = () => { const c = req.result; if(c){ zetLokaal(c.key, c.value); c.continue(); } else res(); }; req.onerror = res; });
+  }catch(e){}
+  try{
+    const r = await fetch("stemmen.json", {cache:"no-store"});
+    if(r.ok){ const j = await r.json(); for(const [code, data] of Object.entries(j.clips || {})) uitBestand.set(code, data); }
+  }catch(e){}
+}
+const blobNaarData = blob => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(blob); });
+
+function stopPraten(){
+  zegBeurt++;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  for(const a of [opnameAudio, spelend]) if(a){ try{ a.onended = a.onerror = null; a.pause(); }catch(e){} }
+}
+// delen: zin-codes, teksten en {naam:true}; wie: een dier of een soort
+function zeg(delen, wie){
+  if(!Array.isArray(delen)) delen = [delen];
+  if(wie === undefined) wie = actief();
+  laatsteZin = {delen, wie};
+  if(!S.instel.geluid) return;
+  stopPraten();
+  const beurt = zegBeurt;
+  const dier = (wie && typeof wie === "object") ? wie : null;
+  const soort = dier ? dier.soort : (DIEREN[wie] ? wie : "koe");
+  const d = DIEREN[soort];
+  let i = 0;
+  const volgende = () => {
+    if(beurt !== zegBeurt || i >= delen.length) return;
+    const p = delen[i++];
+    if(p && p.naam){
+      if(dier && dier.opname){
+        try{ opnameAudio = new Audio(dier.opname); opnameAudio.onended = volgende; opnameAudio.play().catch(volgende); return; }catch(e){}
+      }
+      if(dier && dier.naam){ spreek(dier.naam, d, volgende); } else volgende();
+      return;
+    }
+    const z = zinInfo(p), tekst = z ? z.tekst : p, url = z && clipUrl(z.code);
+    if(url){
+      const a = new Audio(url); spelend = a;
+      if(S.instel.stemVervormen !== false){ a.playbackRate = TOON[soort] || 1; a.preservesPitch = false; a.mozPreservesPitch = false; a.webkitPreservesPitch = false; }
+      let klaar = false;
+      const terug = () => { if(!klaar){ klaar = true; spreek(tekst, d, volgende); } };
+      a.onended = () => { klaar = true; volgende(); }; a.onerror = terug;
+      a.play().catch(terug);
+      return;
+    }
+    spreek(tekst, d, volgende);
+  };
+  volgende();
+}
+function spreek(tekst, d, klaar){
+  const beurt = zegBeurt;
+  const verder = () => { if(beurt === zegBeurt && klaar) klaar(); };
+  try{
+    const u = new SpeechSynthesisUtterance(tekst);
+    u.lang = "nl-NL"; if(stemmen[0]) u.voice = stemmen[0];
+    u.pitch = d.pitch; u.rate = d.rate;
+    u.onend = verder; u.onerror = verder;
+    speechSynthesis.speak(u);
+  }catch(e){ setTimeout(verder, 400); }
+}
+
+/* ================= hulpjes ================= */
+const $ = id => document.getElementById(id);
+const img = (soort, k) => "img/" + soort + "-" + k + ".webp";
+const wacht = ms => new Promise(r => setTimeout(r, ms));
+function toonScherm(id){ for(const s of document.querySelectorAll(".screen")) s.hidden = (s.id !== id); }
+function rect(el){ return el.getBoundingClientRect(); }
+const midden = r => ({x:r.left + r.width/2, y:r.top + r.height/2});
+const opnieuw = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+const fx = $("fx");
+function deeltjes(x, y, soort, n){
+  for(let i=0;i<n;i++){
+    const el = document.createElement("div"); el.className = "deeltje";
+    const s = 22 + Math.random()*22;
+    el.style.left = (x - s/2) + "px"; el.style.top = (y - s/2) + "px"; el.style.width = el.style.height = s + "px";
+    const hoek = Math.random()*Math.PI*2, af = 60 + Math.random()*90;
+    el.style.setProperty("--dx", Math.cos(hoek)*af + "px"); el.style.setProperty("--dy", (Math.sin(hoek)*af - 70) + "px");
+    if(soort==="hart") el.innerHTML = '<svg viewBox="0 0 64 64" width="100%" height="100%"><use href="#hartje"/></svg>';
+    else if(soort==="ster") el.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%"><use href="#ster"/></svg>';
+    else if(soort==="bel"){ el.style.borderRadius="50%"; el.style.background="radial-gradient(circle at 35% 35%,#fff,rgba(190,225,245,.6))"; el.style.border="2px solid rgba(120,170,200,.6)"; }
+    fx.appendChild(el); setTimeout(()=>el.remove(), 1300);
+  }
+}
+function confetti(){
+  const kleuren = ["#f6b93b","#e8735f","#6fb3d2","#7fb069","#f2a1ad","#b48ad6"];
+  for(let i=0;i<60;i++){
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.left = Math.random()*100 + "%"; c.style.background = kleuren[i%kleuren.length];
+    c.style.animationDuration = (2 + Math.random()*1.8) + "s"; c.style.animationDelay = (Math.random()*.6) + "s";
+    fx.appendChild(c); setTimeout(()=>c.remove(), 4600);
+  }
+}
+function vlieg(html, van, naar, grootte, ms){
+  return new Promise(res => {
+    const el = document.createElement("div"); el.className = "vlieg"; el.innerHTML = html;
+    el.style.width = el.style.height = grootte + "px";
+    el.style.left = (van.x - grootte/2) + "px"; el.style.top = (van.y - grootte/2) + "px";
+    el.style.transitionDuration = (ms||700) + "ms";
+    fx.appendChild(el);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.style.transform = `translate(${naar.x-van.x}px,${naar.y-van.y}px)`; }));
+    setTimeout(()=>{ res(el); }, (ms||700) + 20);
+  });
+}
+
+/* ================= kiezen ================= */
+let gekozen = null, kopen = false;
+function bouwKiezen(soorten, isKopen){
+  kopen = !!isKopen;
+  const rij = $("kiesrij"); rij.innerHTML = "";
+  for(const s of soorten){
+    const b = document.createElement("button"); b.className = "kies-dier"; b.dataset.soort = s; b.setAttribute("aria-label", s);
+    b.innerHTML = `<img src="${img(s,"01-blij")}" alt="">`;
+    b.addEventListener("click", () => {
+      audio();
+      if(gekozen === s){ kiesDefinitief(); return; }
+      gekozen = s;
+      for(const x of rij.children) x.classList.toggle("gekozen", x.dataset.soort === s);
+      $("kiesok").hidden = false; SFX.plop();
+      zeg(DIEREN[s].intro, s);
+    });
+    rij.appendChild(b);
+  }
+  $("kiesok").hidden = true; gekozen = null;
+  $("kiesterug").hidden = !kopen;
+  toonScherm("s-kies");
+  if(kopen) setTimeout(() => zeg("Welk dier komt erbij? Tik er maar op!", soorten[0]), 300);
+}
+$("kiesokknop").addEventListener("click", () => kiesDefinitief());
+$("kiesterug").addEventListener("click", () => { audio(); openErf(false, true); });
+function kiesDefinitief(){
+  if(!gekozen) return; SFX.ding();
+  naamVoor = {soort:gekozen, nieuw:true, kopen};
+  openNaam();
+}
+
+/* ================= naam ================= */
+let naamVoor = null, opnameData = null, recorder = null;
+function openNaam(){
+  const s = naamVoor.soort, bestaand = naamVoor.id ? dierMet(naamVoor.id) : null;
+  $("naamimg").src = img(s, "01-blij");
+  $("naaminput").value = bestaand ? (bestaand.naam||"") : "";
+  opnameData = bestaand ? (bestaand.opname||null) : null;
+  $("naamspeel").disabled = !opnameData;
+  const kanMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  $("micknop").hidden = !kanMic;
+  toonScherm("s-naam");
+  setTimeout(()=>zeg("Hoe heet ik? Zeg mijn naam maar!", s), 300);
+}
+$("micknop").addEventListener("click", async () => {
+  if(recorder) return;
+  try{
+    const stroom = await navigator.mediaDevices.getUserMedia({audio:true});
+    const stukjes = []; recorder = new MediaRecorder(stroom);
+    recorder.ondataavailable = e => stukjes.push(e.data);
+    recorder.onstop = () => {
+      stroom.getTracks().forEach(t=>t.stop());
+      const blob = new Blob(stukjes, {type: recorder.mimeType || "audio/webm"});
+      const lees = new FileReader();
+      lees.onload = () => { opnameData = lees.result; $("naamspeel").disabled = false; new Audio(opnameData).play().catch(()=>{}); };
+      lees.readAsDataURL(blob);
+      $("micknop").classList.remove("opnemen"); recorder = null;
+    };
+    $("micknop").classList.add("opnemen"); recorder.start();
+    setTimeout(()=>{ if(recorder && recorder.state==="recording") recorder.stop(); }, 2500);
+  }catch(e){
+    recorder = null;
+    $("micuitleg").textContent = "De microfoon werkt hier niet. Typ de naam, dan zegt het dier hem zelf.";
+  }
+});
+$("naamspeel").addEventListener("click", () => { if(opnameData) new Audio(opnameData).play().catch(()=>{}); });
+$("naamok").addEventListener("click", () => {
+  const naam = $("naaminput").value.trim();
+  if(!naam && !opnameData){ $("naaminput").focus(); zeg("Hoe heet ik?", naamVoor.soort); return; }
+  if(naamVoor.nieuw){
+    tik();
+    const b = {}; for(const k of BEHOEFTEN) b[k] = 35 + Math.random()*25;
+    const id = "d" + Date.now().toString(36);
+    const dier = {id, soort:naamVoor.soort, naam, opname:opnameData, b, laatsteZorg:nu(), vriendschap:0, blijVandaag:{dag:"",n:0}, klaar:false, geboren:nu()};
+    if(naamVoor.kopen) S.zonnen = Math.max(0, S.zonnen - PRIJS[S.dieren.length]);
+    S.dieren.push(dier); S.actief = id;
+    bewaar();
+    openErf(true);
+    if(S.dieren.length > 1){
+      confetti(); SFX.tada();
+      zeg(["Hoera! Ik ben", {naam:true}, "Ik woon nu ook op jouw boerderij!"], dier);
+    }else zeg(["Hoera! Ik ben", {naam:true}, "Zorg jij voor mij?"], dier);
+  }else{
+    const d = dierMet(naamVoor.id); d.naam = naam; d.opname = opnameData; bewaar();
+    openErf(false, true);
+  }
+});
+
+/* ================= erf ================= */
+let bezig = false, modus = null, plek = "erf", bordTot = 0;
+const tijdelijk = {};      // id -> {k, tot}
+const elVan = {};          // id -> element
+
+function bouwKudde(){
+  const k = $("kudde"); k.innerHTML = "";
+  for(const d of S.dieren){
+    const el = document.createElement("div"); el.className = "dier adem"; el.dataset.id = d.id;
+    el.setAttribute("role", "button"); el.setAttribute("aria-label", d.naam || d.soort);
+    el.innerHTML = `<div class="lagen"><img class="basis" alt=""><img class="over" alt=""></div>`;
+    const w = $("wolktpl").content.firstElementChild.cloneNode(true);
+    w.addEventListener("click", e => { e.stopPropagation(); audio(); const nd = dringendste(d, plek); if(d.id !== S.actief) kiesDier(d.id, true); else if(nd){ zeg(ZIN.nodig[nd], d); opnieuw(el, "wiebel"); } });
+    el.appendChild(w);
+    koppelAaien(el, d.id);
+    k.appendChild(el); elVan[d.id] = el;
+  }
+}
+const elActief = () => elVan[S.actief];
+
+function layout(waar){
+  const n = S.dieren.length; if(!n) return;
+  const vw = innerWidth, vh = innerHeight;
+  const bakW = Math.min(vw*0.18, vh*0.26) * (n >= 3 ? 0.72 : n === 2 ? 0.86 : 1);
+  document.documentElement.style.setProperty("--bakw", bakW + "px");
+  const W = vw*0.94 - (waar === "stal" ? 2*bakW*0.95 : 0);
+  const H1 = Math.min(vh*0.46, vw*0.44);
+  const H = n === 1 ? H1 : Math.min(H1*0.8, W/(n*1.02));
+  $("kudde").style.paddingInline = waar === "stal" ? (bakW*0.95 + vw*0.02) + "px" : "0px";
+  for(const d of S.dieren){
+    const el = elVan[d.id]; if(!el) continue;
+    el.style.height = ((n > 1 && d.id === S.actief) ? H*1.14 : H) + "px";
+  }
+}
+
+function welkPlaatje(d){
+  const t = tijdelijk[d.id];
+  if(t && Date.now() < t.tot) return t.k;
+  if(isNacht(nu()) || overSpeeltijd() || (modus==="slapen" && d.id === S.actief)) return "08-slaapt";
+  if(d.klaar) return "01-blij";
+  const st = stemming(d);
+  if(st === "verdrietig") return "03-verdrietig";
+  if(st === "sip") return "02-sip";
+  if(d.b.schoon < 35) return "06-vies";
+  const nd = dringendste(d);
+  if(nd && d.b[nd] < 40) return PLAATJE[nd];
+  return "01-blij";
+}
+function toonTijdelijk(d, k, ms){ tijdelijk[d.id] = {k, tot:Date.now() + ms}; teken(); setTimeout(teken, ms + 30); }
+function zetPlaatje(el, src){ const i = el.querySelector(".basis"); if(!i.src.endsWith(src)) i.src = src; }
+
+function teken(){
+  const A = actief(); if(!A) return;
+  if(Object.keys(elVan).length !== S.dieren.length) bouwKudde();
+  const nacht = isNacht(nu()), moe = overSpeeltijd(), klaar = allesKlaar();
+  const rust = nacht || moe || klaar;
+  const waar = (nacht || moe) ? "stal" : (klaar ? "wei" : plek);
+  const erf = $("s-erf");
+  erf.classList.toggle("stal", waar === "stal");
+  erf.classList.toggle("wei", waar === "wei");
+  $("donker").classList.toggle("aan", nacht || moe || modus === "slapen");
+  $("balk").dataset.plek = plek;
+  layout(waar);
+  for(const d of S.dieren){
+    const el = elVan[d.id];
+    el.classList.toggle("actief", d.id === S.actief && S.dieren.length > 1 && !rust);
+    el.classList.toggle("wolk-links", S.dieren.length > 1 && d === S.dieren[S.dieren.length-1]);
+    zetPlaatje(el, img(d.soort, welkPlaatje(d)));
+    // wolkje
+    const w = el.querySelector(".wolk");
+    const nd = (!rust && (modus===null || d.id !== S.actief)) ? dringendste(d, plek) : null;
+    if(nd){
+      if(w.dataset.b !== nd){ w.querySelector(".ico").innerHTML = ICO[nd]; w.dataset.b = nd; opnieuw(w, "verschijn"); }
+      w.hidden = false;
+    }else{ w.hidden = true; w.dataset.b = ""; }
+  }
+  const voer = DIEREN[A.soort].voer;
+  $("toolvoer").src = "img/voerbak-" + voer + ".webp";
+  $("trogimg").src = A.b.honger >= GOED ? "img/voerbak-" + voer + ".webp" : "img/voerbak-leeg.webp";
+  $("drinkimg").src = A.b.dorst >= GOED ? "img/drinkbak-vol.webp" : "img/drinkbak-leeg.webp";
+  $("trog").hidden = $("drinkbak").hidden = (waar !== "stal");
+  $("balk").classList.toggle("weg", rust);
+  for(const t of document.querySelectorAll(".tool")){
+    const a = t.dataset.act;
+    t.classList.toggle("nodig", !A.klaar && A.b[a] !== undefined && A.b[a] < GOED);
+    t.classList.toggle("uit", a === "slaap" && A.b.slaap >= GOED);
+  }
+  const tr = beloningen(A).trucjes;
+  document.querySelector('[data-act="trucje"]').hidden = tr.length === 0;
+  // wolkje op de knop naar de andere plek: wat heeft een dier daar nodig?
+  const andere = plek === "erf" ? "stal" : "erf";
+  let elders = null, ergst = -1;
+  if(!rust) for(const d of S.dieren){ const nd = dringendste(d, andere); if(nd && GOED - d.b[nd] > ergst){ ergst = GOED - d.b[nd]; elders = nd; } }
+  const mw = $(plek === "erf" ? "wolkstal" : "wolkbuiten");
+  $("wolkstal").hidden = $("wolkbuiten").hidden = true;
+  if(elders){ mw.innerHTML = ICO[elders]; mw.hidden = false; }
+  $("balk").querySelector(plek === "erf" ? '[data-act="naarstal"]' : '[data-act="naarbuiten"]').classList.toggle("nodig", !!elders);
+  // bord
+  if(Date.now() > bordTot){
+    if(nacht) zetBord('<svg viewBox="0 0 64 64"><use href="#maan"/></svg>', "Slaap lekker!");
+    else if(moe) zetBord('<svg viewBox="0 0 64 64"><use href="#maan"/></svg>', "Tot morgen!");
+    else if(klaar) zetBord('<svg viewBox="0 0 64 64"><use href="#zonnetje"/></svg>', "Kom straks weer kijken!");
+    else { $("bord").hidden = true; $("bord").dataset.t = ""; }
+  }
+  // zzz
+  for(const z of fx.querySelectorAll(".zzz")) z.remove();
+  if(nacht || moe) for(const d of S.dieren) zzz(elVan[d.id]);
+  else if(modus === "slapen") zzz(elActief());
+  tekenTop();
+}
+function tekenTop(){
+  const A = actief();
+  $("potgetal").textContent = S.zonnen;
+  // vriendschap van het gekozen dier
+  const L = niveau(A);
+  $("vriendnr").textContent = L;
+  $("vriendring").style.strokeDashoffset = 144.5*(1 - voortgang(A));
+  // spaardoel
+  const doel = $("doel"), vrij = SOORTEN.filter(s => !S.dieren.some(d => d.soort === s));
+  doel.hidden = vrij.length === 0;
+  if(vrij.length){
+    const prijs = PRIJS[S.dieren.length];
+    const p = Math.min(1, S.zonnen / prijs);
+    $("doelring").style.strokeDashoffset = 144.5*(1 - p);
+    doel.classList.toggle("klaar", p >= 1);
+    const s = vrij[Math.floor(Date.now()/2500) % vrij.length];
+    const src = img(s, "01-blij"); if(!$("doelimg").src.endsWith(src)) $("doelimg").src = src;
+  }
+  // lopend opdrachtje
+  const op = S.opdracht, ok = $("opdrknop");
+  ok.hidden = !(op && op.status === "bezig");
+  if(!ok.hidden){ const o = opdrachtMet(op.id); if(o && ok.dataset.id !== o.id){ ok.innerHTML = opIcoon(o.ico, "op"); ok.dataset.id = o.id; } }
+}
+setInterval(() => { if(!$("s-erf").hidden && S.dieren.length) tekenTop(); }, 2500);
+function zetBord(icoHtml, tekst){
+  const bord = $("bord"); if(bord.dataset.t === tekst && !bord.hidden) return;
+  bord.innerHTML = `${icoHtml}<span class="t">${tekst}</span>`;
+  bord.dataset.t = tekst; bord.hidden = false; opnieuw(bord, "in");
+}
+function tijdelijkBord(icoHtml, tekst, ms){ bordTot = Date.now() + ms; zetBord(icoHtml, tekst); setTimeout(() => { bordTot = 0; teken(); }, ms + 30); }
+function zzz(el){
+  if(!el) return;
+  const r = rect(el);
+  for(let i=0;i<2;i++){
+    const z = document.createElement("div"); z.className = "zzz"; z.textContent = "z";
+    z.style.left = (r.left + r.width*0.62) + "px"; z.style.top = (r.top + r.height*0.15) + "px";
+    z.style.animationDelay = (i*1.1) + "s"; fx.appendChild(z);
+  }
+}
+
+let eersteKeer = true;
+function openErf(nieuw, stil){
+  tik(); toonScherm("s-erf"); modus = null; plek = "erf";
+  bouwKudde();
+  if(!nieuw && !stil){ const v = volgendeDier(); if(v) S.actief = v.id; }
+  teken();
+  if(!nieuw && !stil && eersteKeer){ $("starttik").hidden = false; }
+  eersteKeer = false;
+}
+// het dier dat de meeste zorg nodig heeft
+function volgendeDier(behalve){
+  let best = null;
+  for(const d of S.dieren) if(!d.klaar && d.id !== behalve && (!best || tekort(d) > tekort(best))) best = d;
+  return best;
+}
+function kiesDier(id, praat){
+  if(S.actief === id || bezig) return;
+  if(modus === "borstel") stopBorstel(true);
+  $("speelkeus").hidden = true;
+  S.actief = id; bewaar(); teken();
+  const d = actief(), el = elActief(); opnieuw(el, "hop"); SFX.plop();
+  if(!praat) return;
+  if(isNacht(nu()) || overSpeeltijd()){ zeg("Sssst, ik slaap.", d); return; }
+  if(d.klaar){ zeg(["Hoi! Ik ben", {naam:true}, "Ik ben helemaal blij!"], d); return; }
+  const nd = dringendste(d);
+  zeg(nd ? ["Hoi! Ik ben", {naam:true}, ZIN.nodig[nd]] : ["Hoi! Ik ben", {naam:true}], d);
+}
+$("startknop").addEventListener("click", () => {
+  audio(); $("starttik").hidden = true; begroet();
+  if(S.opdracht && S.opdracht.status === "gevraagd" && S.opdracht.dag === vandaag()) setTimeout(toonOpdracht, 4000);
+});
+function begroet(){
+  tik(); teken();
+  const d = actief();
+  if(isNacht(nu())){ zeg("Het is nacht. Wij slapen. Welterusten!", d); return; }
+  if(overSpeeltijd()){ zeg("We gaan nu slapen. Tot morgen!", d); return; }
+  const st = stemming(d);
+  if(st === "verdrietig"){ zeg(["Je bent er weer! Ik heb je zo gemist."], d); return; }
+  if(st === "sip"){ zeg(["Hoi... ik heb op je gewacht."], d); return; }
+  if(allesKlaar()){ zeg(["Hoi! We zijn lekker aan het uitrusten. Kom straks weer kijken!"], d); return; }
+  const nd = dringendste(d);
+  const extra = nd && PLEK_VAN[nd] === "stal" ? (nd === "slaap" ? "Breng je me naar de stal?" : "Mijn bak in de stal is leeg!") : null;
+  zeg(nd ? ["Hoi! Ik ben", {naam:true}, ZIN.nodig[nd]].concat(extra ? [extra] : []) : ["Hoi! Ik ben", {naam:true}, "Wat fijn dat je er bent!"], d);
+}
+$("herhaal").addEventListener("click", () => { audio(); if(laatsteZin) zeg(laatsteZin.delen, laatsteZin.wie); else begroet(); });
+$("vriend").addEventListener("click", () => {
+  audio(); const d = actief(), L = niveau(d), el = elActief();
+  deeltjes(midden(rect($("vriend"))).x, midden(rect($("vriend"))).y + 30, "hart", 4);
+  if(el) opnieuw(el, "hop");
+  if(L >= MAX_NIVEAU) zeg(["Wij zijn de allerbeste vrienden!"], d);
+  else if(L === 0) zeg(["Maak mij helemaal blij, dan worden we vrienden!"], d);
+  else zeg(["vriend"], d);
+});
+$("doel").addEventListener("click", () => {
+  audio(); if(bezig) return;
+  const vrij = SOORTEN.filter(s => !S.dieren.some(d => d.soort === s)); if(!vrij.length) return;
+  const prijs = PRIJS[S.dieren.length];
+  if(S.zonnen >= prijs){ stopBorstel(true); $("speelkeus").hidden = true; bouwKiezen(vrij, true); return; }
+  const nog = prijs - S.zonnen;
+  opnieuw($("doel"), "bonk");
+  zeg(["sparen"], vrij[0]);
+});
+
+/* ---------- belonen ---------- */
+async function beloon(aantal, vanEl){
+  const van = midden(rect(vanEl)), naar = midden(rect($("pot").querySelector(".zon")));
+  for(let i=0;i<aantal;i++){
+    const p = vlieg('<svg viewBox="0 0 64 64" width="100%" height="100%"><use href="#zonnetje"/></svg>', {x:van.x + (i-aantal/2)*24, y:van.y - 40}, naar, 64, 800);
+    p.then(el => { el.remove(); S.zonnen++; bewaar(); tekenTop(); opnieuw($("pot"), "bonk"); SFX.ding(); });
+    await wacht(160);
+  }
+  await wacht(850);
+}
+function zorgGedaan(d, b, waarde){
+  const wasNodig = d.b[b] < GOED;
+  const wasVerdrietig = stemming(d) !== "blij";
+  d.b[b] = Math.min(100, waarde);
+  d.laatsteZorg = nu();
+  bewaar();
+  return {wasNodig, wasVerdrietig};
+}
+async function naZorg(d, b, res){
+  teken();
+  if(res.wasVerdrietig){ await wacht(300); zeg(["Je bent er weer! Nu ben ik weer blij."], d); }
+  else zeg(ZIN.gedaan[b], d);
+  if(res.wasNodig) await beloon(1, elVan[d.id]);
+  if(!d.klaar && BEHOEFTEN.every(k => d.b[k] >= GOED)) await feest(d);
+}
+async function feest(d){
+  d.klaar = true;
+  const oud = niveau(d);
+  if(d.blijVandaag.dag !== vandaag()) d.blijVandaag = {dag:vandaag(), n:0};
+  if(d.blijVandaag.n < BLIJ_PER_DAG){ d.blijVandaag.n++; d.vriendschap++; }
+  const nieuw = niveau(d);
+  bewaar();
+  const el = elVan[d.id];
+  toonTijdelijk(d, "11-feest", 3600);
+  el.classList.add("springen"); confetti(); SFX.hoera();
+  zeg(["Hoera! Ik ben helemaal blij!"], d);
+  await wacht(1200);
+  await beloon(3, el);
+  await wacht(1400);
+  el.classList.remove("springen");
+  tekenTop();
+  if(nieuw > oud) await nieuwNiveau(d, nieuw);
+  const v = volgendeDier(d.id);
+  if(v){
+    plek = "erf"; S.actief = v.id; bewaar(); teken();
+    opnieuw(elVan[v.id], "hop");
+    zeg(["Dankjewel!"], d);
+    await wacht(1300);
+    const nd = dringendste(v);
+    zeg(["En ik ben", {naam:true}, nd ? ZIN.nodig[nd] : "Zorg je ook voor mij?"], v);
+  }else{
+    plek = "erf"; teken();
+    zeg([S.dieren.length > 1 ? "wei-alle" : "wei-een"], d);
+    setTimeout(() => misschienOpdracht(false), 6000);
+  }
+}
+async function nieuwNiveau(d, L){
+  const b = BELONING[L] || {}, el = elVan[d.id];
+  confetti(); SFX.tada();
+  const hartje = '<svg viewBox="0 0 64 64"><use href="#hartje"/></svg>';
+  opnieuw($("vriend"), "bonk");
+  deeltjes(midden(rect(el)).x, rect(el).top + 30, "hart", 8);
+  if(b.speeltje){
+    tijdelijkBord(`<img src="img/speeltje-${b.speeltje}.webp" alt="">`, "Nieuw speeltje!", 4200);
+    zeg(["Wij zijn nog betere vrienden! Ik heb een nieuw speeltje gekregen. Kom je straks spelen?"], d);
+    await wacht(4200);
+  }else if(b.trucje){
+    tijdelijkBord('<svg viewBox="0 0 24 24"><use href="#ster"/></svg>', "Nieuw trucje!", 4600);
+    zeg(["Wij zijn nog betere vrienden! Ik heb een trucje geleerd. Kijk maar!"], d);
+    await wacht(2600);
+    await doeTrucje(d, b.trucje, true);
+    await wacht(800);
+  }else{
+    tijdelijkBord(hartje, L >= MAX_NIVEAU ? "Beste vrienden!" : "Nog betere vrienden!", 3800);
+    zeg([L >= MAX_NIVEAU ? "Wij zijn nu de allerbeste vrienden!" : "Wij zijn nog betere vrienden! Hier zijn extra zonnetjes."], d);
+    await wacht(900);
+    await beloon(L >= MAX_NIVEAU ? 10 : 5, el);
+    await wacht(1200);
+  }
+}
+
+/* ---------- trucjes ---------- */
+const TRUC_ANIM = {
+  buiging: {o:"50% 100%", d:1300, k:[{transform:"none"},{transform:"rotate(10deg) translateY(4%) scaleY(.88)",offset:.45},{transform:"rotate(10deg) translateY(4%) scaleY(.88)",offset:.65},{transform:"none"}]},
+  rondje:  {o:"50% 100%", d:1400, k:[{transform:"scaleX(1)"},{transform:"scaleX(-1)"},{transform:"scaleX(1)"},{transform:"scaleX(-1)"},{transform:"scaleX(1)"}]},
+  dansje:  {o:"50% 100%", d:1900, k:[0,1,2,3,4,5,6,7].map(i => ({transform:`rotate(${i%2?-12:12}deg) translateY(${i%2?0:-6}%)`})).concat([{transform:"none"}])},
+  koprol:  {o:"50% 55%",  d:1150, k:[{transform:"translateY(0) rotate(0)"},{transform:"translateY(-28%) rotate(180deg)"},{transform:"translateY(0) rotate(360deg)"}]},
+  hoog:    {o:"50% 100%", d:1100, k:[{transform:"scaleY(1)"},{transform:"scaleY(.8)",offset:.15},{transform:"translateY(-55%) scaleY(1.08)",offset:.5},{transform:"scaleY(.85)",offset:.85},{transform:"scaleY(1)"}]}
+};
+async function doeTrucje(d, naam, stil){
+  const el = elVan[d.id]; if(!el) return;
+  const a = TRUC_ANIM[naam], lagen = el.querySelector(".lagen");
+  if(!stil) zeg([TRUC_ZIN[naam]], d);
+  lagen.style.transformOrigin = a.o;
+  toonTijdelijk(d, naam === "buiging" ? "01-blij" : "11-feest", a.d + 200);
+  [0, a.d*0.5].forEach(t => setTimeout(SFX.boing, t));
+  await lagen.animate(a.k, {duration:a.d, easing:"ease-in-out"}).finished.catch(()=>{});
+  lagen.style.transformOrigin = "";
+  deeltjes(midden(rect(el)).x, rect(el).top + 30, "ster", 6); SFX.ding();
+}
+
+/* ---------- aaien en kiezen ---------- */
+let aaiAfstand = 0, laatstePunt = null, aaiTeller = 0;
+function koppelAaien(el, id){
+  el.addEventListener("pointerdown", e => {
+    audio(); laatstePunt = {x:e.clientX, y:e.clientY}; aaiAfstand = 0;
+    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    if(modus === "borstel" && id === S.actief){ borstelStap(12, e); }
+  });
+  el.addEventListener("pointermove", e => {
+    if(!laatstePunt) return;
+    const d = Math.hypot(e.clientX - laatstePunt.x, e.clientY - laatstePunt.y);
+    laatstePunt = {x:e.clientX, y:e.clientY};
+    if(modus === "borstel" && id === S.actief) borstelStap(d, e);
+    else aaiAfstand += d;
+  });
+  el.addEventListener("pointerup", e => {
+    const afstand = aaiAfstand; aaiAfstand = 0; laatstePunt = null;
+    if(bezig) return;
+    if(id !== S.actief){ kiesDier(id, true); return; }
+    if(modus === "borstel") return;
+    aai(e, afstand > 60);
+  });
+  el.addEventListener("pointercancel", () => { laatstePunt = null; aaiAfstand = 0; });
+}
+async function aai(e, geaaid){
+  const d = actief(), el = elActief();
+  if(isNacht(nu()) || overSpeeltijd()){ zeg("Sssst, ik slaap.", d); return; }
+  if(modus === "slapen") return;
+  deeltjes(e.clientX, e.clientY, "hart", geaaid ? 6 : 3);
+  toonTijdelijk(d, "10-geaaid", 1500);
+  opnieuw(el, "hop");
+  toon(660 + Math.random()*200, .15, "triangle", .12, 990);
+  if(d.klaar){ if(++aaiTeller % 3 === 1) zeg(["Hihi! Ik ben helemaal blij."], d); return; }
+  const oud = d.b.knuffel;
+  if(oud >= 99){ if(++aaiTeller % 3 === 1) zeg(ZIN.al.knuffel, d); return; }
+  const nieuw = Math.min(100, oud + (geaaid ? 45 : 30));
+  if(nieuw >= GOED && oud < GOED){
+    bezig = true; const res = zorgGedaan(d, "knuffel", 100); res.wasNodig = true;
+    await naZorg(d, "knuffel", res); bezig = false; teken();
+  }else{
+    d.b.knuffel = nieuw; d.laatsteZorg = nu(); bewaar(); teken();
+    if(++aaiTeller % 2 === 1) zeg(DIEREN[d.soort].geluid, d);
+  }
+}
+
+/* ---------- gereedschap ---------- */
+for(const t of document.querySelectorAll(".tool")){
+  t.addEventListener("click", () => { audio(); if(!bezig) gereedschap(t.dataset.act, t); });
+}
+function nee(d, tekst){ zeg(tekst, d); opnieuw(elVan[d.id], "wiebel"); }
+async function gereedschap(act, knop){
+  const d = actief();
+  if(modus === "borstel" && act !== "schoon") stopBorstel();
+  if(act !== "spelen") $("speelkeus").hidden = true;
+  if(act === "naarstal" || act === "naarbuiten") return verplaats(act === "naarstal" ? "stal" : "erf");
+  if(act === "trucje"){
+    const tr = beloningen(d).trucjes; if(!tr.length) return;
+    bezig = true; await doeTrucje(d, tr[Math.floor(Math.random()*tr.length)]); bezig = false; teken(); return;
+  }
+  if(d.klaar){
+    const v = volgendeDier(d.id);
+    if(v){ nee(d, ["Ik ben al helemaal blij!", "Kijk eens, wie heeft er nog zorg nodig?"]); opnieuw(elVan[v.id], "hop"); }
+    else nee(d, "Ik ben al helemaal blij!");
+    return;
+  }
+  if(act === "slaap" && d.b.slaap >= GOED) return nee(d, ZIN.al.slaap);
+  if(act === "knuffel"){
+    zeg(d.b.knuffel >= 99 ? ZIN.al.knuffel : "Aai mij maar! Tik op mij.", d);
+    const el = elActief(); opnieuw(el, "wiebel");
+    deeltjes(midden(rect(el)).x, rect(el).top + 40, "hart", 3);
+    return;
+  }
+  if(d.b[act] >= 95) return nee(d, ZIN.al[act]);
+  if(act === "honger") return eten(knop);
+  if(act === "dorst") return drinken(knop);
+  if(act === "schoon") return modus === "borstel" ? stopBorstel() : startBorstel(knop);
+  if(act === "spelen") return kiesSpeeltje();
+  if(act === "slaap") return slapen(knop);
+}
+
+async function verplaats(naar){
+  if(plek === naar) return;
+  bezig = true;
+  const erf = $("s-erf"); erf.classList.add("wissel");
+  SFX.plop();
+  await wacht(350);
+  plek = naar;
+  // kies het dier dat hier iets nodig heeft
+  const hier = S.dieren.filter(d => dringendste(d, naar)).sort((a,b) => (GOED - b.b[dringendste(b,naar)]) - (GOED - a.b[dringendste(a,naar)]));
+  if(hier.length && !dringendste(actief(), naar)) S.actief = hier[0].id;
+  teken();
+  erf.classList.remove("wissel");
+  const d = actief(); opnieuw(elActief(), "hop");
+  const nd = dringendste(d, naar);
+  if(naar === "stal") zeg(nd ? ["We zijn in de stal!", ZIN.nodig[nd]] : "We zijn in de stal!", d);
+  else zeg(nd ? ["Lekker buiten!", ZIN.nodig[nd]] : "Lekker buiten!", d);
+  await wacht(500); bezig = false;
+}
+async function eten(knop){
+  const d = actief(), el = elActief();
+  bezig = true; knop.classList.add("actief");
+  const voer = DIEREN[d.soort].voer;
+  const v = await vlieg(`<img src="img/voerbak-${voer}.webp" style="width:100%;height:100%;object-fit:contain" alt="">`, midden(rect(knop)), midden(rect($("trog"))), 90, 650);
+  v.remove(); SFX.plop();
+  $("trogimg").src = "img/voerbak-" + voer + ".webp";
+  opnieuw($("trog"), "vol");
+  await wacht(300); SFX.knabbel();
+  el.classList.add("hop"); toonTijdelijk(d, "01-blij", 900);
+  await wacht(700);
+  const res = zorgGedaan(d, "honger", 100);
+  knop.classList.remove("actief"); el.classList.remove("hop");
+  await naZorg(d, "honger", res); bezig = false; teken();
+}
+async function drinken(knop){
+  const d = actief(), el = elActief();
+  bezig = true; knop.classList.add("actief");
+  const bakR = rect($("drinkbak"));
+  const g = await vlieg(`<img src="img/gieter.webp" style="width:100%;height:100%;object-fit:contain" alt="">`, midden(rect(knop)), {x:bakR.left + bakR.width*0.25, y:bakR.top - 50}, 110, 650);
+  g.style.transition = "transform .4s"; g.style.transform += " rotate(28deg)";
+  SFX.plons(); deeltjes(bakR.left + bakR.width*0.4, bakR.top + 10, "bel", 6);
+  await wacht(600);
+  g.remove(); $("drinkimg").src = "img/drinkbak-vol.webp";
+  opnieuw($("drinkbak"), "vol");
+  await wacht(300); toon(500,.12,"sine",.12,350); setTimeout(()=>toon(500,.12,"sine",.12,350),220);
+  el.classList.add("hop"); toonTijdelijk(d, "01-blij", 900);
+  await wacht(600);
+  const res = zorgGedaan(d, "dorst", 100);
+  knop.classList.remove("actief"); el.classList.remove("hop");
+  await naZorg(d, "dorst", res); bezig = false; teken();
+}
+
+/* borstel */
+let borstelVoortgang = 0, borstelKnop = null, cursor = null;
+function startBorstel(knop){
+  const d = actief(), el = elActief();
+  modus = "borstel"; borstelKnop = knop; knop.classList.add("actief"); borstelVoortgang = 0;
+  el.querySelector(".wolk").hidden = true;
+  zetPlaatje(el, img(d.soort, "01-blij"));
+  const over = el.querySelector(".over"); over.src = img(d.soort, "06-vies"); over.style.opacity = 1;
+  cursor = document.createElement("img"); cursor.id = "borstelcursor"; cursor.src = "img/borstel.webp"; cursor.alt = "";
+  const r = rect(el); cursor.style.left = (r.left + r.width/2) + "px"; cursor.style.top = (r.top + r.height/2) + "px";
+  fx.appendChild(cursor);
+  zeg("Borstel mij maar schoon! Wrijf over mij heen.", d);
+}
+document.addEventListener("pointermove", e => { if(cursor){ cursor.style.left = e.clientX + "px"; cursor.style.top = e.clientY + "px"; } });
+let laatsteSchrob = 0;
+function borstelStap(afst, e){
+  if(modus !== "borstel") return;
+  const el = elActief();
+  const doel = rect(el).height * 3.2;
+  borstelVoortgang += afst;
+  const p = Math.min(1, borstelVoortgang / doel);
+  el.querySelector(".over").style.opacity = String(1 - p);
+  if(Date.now() - laatsteSchrob > 140){ laatsteSchrob = Date.now(); SFX.schrob(); if(Math.random() < .5) deeltjes(e.clientX, e.clientY, Math.random()<.5 ? "bel" : "ster", 2); }
+  if(p >= 1) klaarMetBorstel();
+}
+async function klaarMetBorstel(){
+  if(modus !== "borstel") return;
+  const d = actief(), el = elActief();
+  modus = null; bezig = true;
+  stopBorstel(true);
+  const r = rect(el); deeltjes(r.left + r.width/2, r.top + r.height/2, "ster", 10);
+  el.classList.add("hop"); await wacht(500); el.classList.remove("hop");
+  const res = zorgGedaan(d, "schoon", 100);
+  await naZorg(d, "schoon", res); bezig = false; teken();
+}
+function stopBorstel(stil){
+  const was = modus === "borstel";
+  modus = null;
+  for(const el of Object.values(elVan)){ const o = el.querySelector(".over"); if(o) o.style.opacity = 0; }
+  if(cursor){ cursor.remove(); cursor = null; }
+  if(borstelKnop){ borstelKnop.classList.remove("actief"); borstelKnop = null; }
+  if(!stil && was) teken();
+}
+
+/* spelen */
+function kiesSpeeltje(){
+  const k = $("speelkeus"), d = actief();
+  if(!k.hidden){ k.hidden = true; return; }
+  k.innerHTML = "";
+  for(const s of beloningen(d).speeltjes){
+    const b = document.createElement("button"); b.setAttribute("aria-label", s);
+    b.innerHTML = `<img src="img/speeltje-${s}.webp" alt="">`;
+    b.addEventListener("click", () => { k.hidden = true; spelen(s); });
+    k.appendChild(b);
+  }
+  k.hidden = false;
+  zeg(k.children.length > 1 ? "Met welk speeltje gaan we spelen?" : "Gooi de bal maar!", d);
+}
+async function spelen(s){
+  const d = actief(), dEl = elActief();
+  bezig = true;
+  const r = rect(dEl), st = rect($("s-erf"));
+  const el = document.createElement("img"); el.className = "speeltje"; el.src = "img/speeltje-" + s + ".webp"; el.alt = "";
+  const g = Math.min(r.height*0.38, 150); el.style.width = g + "px";
+  const y = r.bottom - g*0.9;
+  el.style.left = (st.width*0.12) + "px"; el.style.top = y + "px";
+  fx.appendChild(el);
+  toonTijdelijk(d, "09-spelen", 3200); dEl.classList.add("springen");
+  const anim = el.animate([
+    {transform:"translate(0,0) rotate(0)"},
+    {transform:`translate(${st.width*0.2}px,${-g*1.2}px) rotate(200deg)`},
+    {transform:`translate(${st.width*0.38}px,0) rotate(400deg)`},
+    {transform:`translate(${st.width*0.55}px,${-g*1.1}px) rotate(600deg)`},
+    {transform:`translate(${st.width*0.7}px,0) rotate(800deg)`},
+    {transform:`translate(${st.width*0.45}px,${-g*0.8}px) rotate(1000deg)`},
+    {transform:`translate(${st.width*0.3}px,0) rotate(1200deg)`}
+  ], {duration:3000, easing:"ease-in-out"});
+  [0,1000,2000].forEach(t => setTimeout(SFX.boing, t + 450));
+  await anim.finished.catch(()=>{});
+  el.remove(); dEl.classList.remove("springen");
+  const res = zorgGedaan(d, "spelen", 100);
+  await naZorg(d, "spelen", res); bezig = false; teken();
+}
+
+/* slapen */
+async function slapen(knop){
+  const d = actief();
+  bezig = true; modus = "slapen"; knop.classList.add("actief");
+  SFX.slaap();
+  teken(); zeg("Welterusten... even een dutje.", d);
+  await wacht(5000);
+  modus = null; knop.classList.remove("actief");
+  for(const z of fx.querySelectorAll(".zzz")) z.remove();
+  toon(660,.2,"triangle",.14,990);
+  const res = zorgGedaan(d, "slaap", 100);
+  teken(); opnieuw(elActief(), "hop");
+  await naZorg(d, "slaap", res); bezig = false; teken();
+}
+
+/* ---------- speeltijd ---------- */
+function overSpeeltijd(){
+  if(!S.instel.maxMin) return false;
+  if(S.speeltijd.dag !== vandaag()) return false;
+  return S.speeltijd.sec >= S.instel.maxMin*60;
+}
+setInterval(() => {
+  if(document.hidden || $("s-erf").hidden || !$("ouder").hidden || !$("starttik").hidden) return;
+  if(S.speeltijd.dag !== vandaag()){ S.speeltijd = {dag:vandaag(), sec:0}; }
+  const was = overSpeeltijd();
+  S.speeltijd.sec += 5;
+  if(!was && overSpeeltijd()){ stopBorstel(true); $("speelkeus").hidden = true; teken(); zeg("We zijn moe. We gaan nu slapen. Tot morgen!"); }
+  bewaar();
+}, 5000);
+setInterval(() => { if(S.dieren.length && !$("s-erf").hidden && !bezig && modus === null){ tik(); teken(); bewaar(); } }, 60000);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && S.dieren.length && !$("s-erf").hidden){ tik(); teken(); } });
+addEventListener("resize", () => { if(S.dieren.length && !$("s-erf").hidden) teken(); });
+
+/* ================= ouderhoek ================= */
+let houdTimer = null, houdStart = 0;
+const ouderKnop = $("ouderknop"), ring = $("ouderring");
+function houdStop(){ cancelAnimationFrame(houdTimer); houdTimer = null; ring.style.strokeDashoffset = 144.5; }
+ouderKnop.addEventListener("pointerdown", e => {
+  e.preventDefault(); houdStart = performance.now();
+  const stap = () => {
+    const p = Math.min(1, (performance.now() - houdStart)/2500);
+    ring.style.strokeDashoffset = 144.5*(1-p);
+    if(p >= 1){ houdStop(); openOuderSom(); return; }
+    houdTimer = requestAnimationFrame(stap);
+  };
+  houdTimer = requestAnimationFrame(stap);
+});
+for(const ev of ["pointerup","pointerleave","pointercancel"]) ouderKnop.addEventListener(ev, houdStop);
+ouderKnop.addEventListener("contextmenu", e => e.preventDefault());
+
+function openOuderSom(){
+  const a = 3 + Math.floor(Math.random()*7), b = 4 + Math.floor(Math.random()*6);
+  let invoer = "";
+  const o = $("ouder"); o.hidden = false;
+  const teken2 = () => {
+    o.innerHTML = `<div class="paneel" role="dialog" aria-label="Ouderhoek">
+      <h2>Ouderhoek</h2><p style="margin:0">Hoeveel is ${a} + ${b}?</p>
+      <div class="som">${invoer || "&nbsp;"}</div>
+      <div class="toetsen">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button data-n="${n}">${n}</button>`).join("")}</div>
+      <div class="knopjes"><button class="pk" data-x="wis">Wissen</button><button class="pk" data-x="dicht">Terug naar het spel</button></div></div>`;
+    o.querySelectorAll("[data-n]").forEach(k => k.addEventListener("click", () => {
+      invoer = (invoer + k.dataset.n).slice(0,3);
+      if(Number(invoer) === a + b){ openOuder(); return; }
+      if(invoer.length >= String(a+b).length && Number(invoer) !== a+b){ invoer = ""; }
+      teken2();
+    }));
+    o.querySelector('[data-x="wis"]').addEventListener("click", () => { invoer = ""; teken2(); });
+    o.querySelector('[data-x="dicht"]').addEventListener("click", sluitOuder);
+  };
+  teken2();
+}
+function sluitOuder(){
+  stopStudio();
+  $("ouder").hidden = true; $("ouder").innerHTML = "";
+  if(S.dieren.length){ tik(); teken(); if(S.opdracht && S.opdracht.status === "gedaan") setTimeout(vierOpdracht, 500); }
+}
+
+/* ================= opdrachtjes ================= */
+function opdrachtMet(id){ return OPDRACHTEN.find(o => o.id === id) || (S.opdrInstel.eigen||[]).map(e => ({id:e.id, label:e.tekst, ico:"ster", eigen:true})).find(o => o.id === id) || null; }
+function opdrachtCode(o, soort){ return o.eigen ? "opdracht-eigen-" + o.id : o.id === "geluid" ? "opdracht-geluid-" + soort : "opdracht-" + o.id; }
+function opIcoon(ico, cls){ const vb = ico === "ster" ? "0 0 24 24" : "0 0 64 64"; return `<svg class="${cls||""}" viewBox="${vb}" aria-hidden="true"><use href="#${ico}"/></svg>`; }
+function kiesOpdracht(){
+  const pool = OPDRACHTEN.filter(o => !S.opdrInstel.uit.includes(o.id)).concat((S.opdrInstel.eigen||[]).map(e => opdrachtMet(e.id)));
+  if(!pool.length) return null;
+  const anders = pool.filter(o => o.id !== S.opdrLaatste);
+  const keus = anders.length ? anders : pool;
+  return keus[Math.floor(Math.random()*keus.length)];
+}
+function misschienOpdracht(forceer){
+  if(!S.dieren.length || $("s-erf").hidden || !$("ouder").hidden || bezig) return;
+  if(!forceer){
+    if(!S.opdrInstel.aan || isNacht(nu()) || overSpeeltijd()) return;
+    if(S.opdracht && (S.opdracht.status === "bezig" || S.opdracht.dag === vandaag())) return;
+  }
+  const o = kiesOpdracht(); if(!o) return;
+  const d = S.dieren[Math.floor(Math.random()*S.dieren.length)];
+  S.opdracht = {id:o.id, dag:vandaag(), status:"gevraagd", dier:d.id}; S.opdrLaatste = o.id; bewaar();
+  toonOpdracht();
+}
+function toonOpdracht(){
+  const op = S.opdracht; if(!op) return;
+  const o = opdrachtMet(op.id), d = dierMet(op.dier) || actief(); if(!o || !d) return;
+  $("opvrager").src = img(d.soort, "01-blij");
+  $("opgroot").innerHTML = opIcoon(o.ico);
+  $("oplabel").textContent = o.label;
+  $("opdracht").hidden = false; SFX.plop();
+  zeg([opdrachtCode(o, d.soort)], d);
+}
+$("opgroot").addEventListener("click", () => { audio(); const op = S.opdracht, o = op && opdrachtMet(op.id), d = op && (dierMet(op.dier) || actief()); if(o && d) zeg([opdrachtCode(o, d.soort)], d); });
+$("opja").addEventListener("click", () => {
+  audio(); const op = S.opdracht; if(!op) return;
+  op.status = "bezig"; bewaar(); $("opdracht").hidden = true; tekenTop();
+  const d = dierMet(op.dier) || actief(); SFX.ding();
+  const r = rect($("opdrknop")); deeltjes(r.left + r.width/2, r.top + r.height/2, "ster", 6);
+  zeg(["opdracht-ja"], d);
+});
+$("opnee").addEventListener("click", () => {
+  audio(); const op = S.opdracht; if(!op) return;
+  op.status = "overgeslagen"; bewaar(); $("opdracht").hidden = true;
+  zeg(["opdracht-nee"], dierMet(op.dier) || actief());
+});
+$("opdrknop").addEventListener("click", () => {
+  audio(); const op = S.opdracht, o = op && opdrachtMet(op.id), d = op && (dierMet(op.dier) || actief()); if(!o || !d) return;
+  opnieuw($("opdrknop"), "bonk");
+  zeg(["opdracht-weetjenog", opdrachtCode(o, d.soort)], d);
+});
+async function vierOpdracht(){
+  const op = S.opdracht; if(!op || op.status !== "gedaan") return;
+  op.status = "gevierd"; S.gouden = (S.gouden||0) + 1; bewaar();
+  const d = dierMet(op.dier) || actief();
+  if(d && d.id !== S.actief){ S.actief = d.id; teken(); }
+  bezig = true;
+  confetti(); SFX.tada(); zeg(["opdracht-goud"], d);
+  const el = elVan[d.id] || elActief();
+  opnieuw(el, "hop");
+  await wacht(1400);
+  const van = midden(rect(el)), naar = midden(rect($("pot").querySelector(".zon")));
+  const z = await vlieg('<svg viewBox="0 0 64 64" width="100%" height="100%"><use href="#goudzon"/></svg>', {x:van.x, y:van.y - 60}, naar, 120, 1100);
+  z.remove();
+  for(let i=0;i<GOUD_WAARDE;i++){ S.zonnen++; tekenTop(); opnieuw($("pot"), "bonk"); SFX.ding(); await wacht(140); }
+  bewaar(); bezig = false; teken();
+}
+
+/* ================= inspreekhoek ================= */
+let studioStroom = null, studioRec = null, studioTimer = null;
+function stopStudio(){
+  try{ if(studioRec && studioRec.state === "recording") studioRec.stop(); }catch(e){}
+  if(studioStroom){ studioStroom.getTracks().forEach(t => t.stop()); studioStroom = null; }
+}
+const ICO_REC = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="#fff"/></svg>';
+const ICO_STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#fff"/></svg>';
+const ICO_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="#fff"/></svg>';
+const ICO_WIS = '<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a3b" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function zinRij(z){
+  const heeft = !!clipUrl(z.code), eigen = lokaal.has(z.code);
+  return `<div class="zinrij${heeft ? " heeft" : ""}" data-code="${z.code}"><span class="zt">${esc(z.tekst)}</span><span class="zk">
+    <button class="rk rec" aria-label="Opnemen">${ICO_REC}</button>
+    <button class="rk play" aria-label="Afspelen" ${heeft ? "" : "disabled"}>${ICO_PLAY}</button>
+    <button class="rk wis" aria-label="Opname wissen" ${eigen ? "" : "disabled"}>${ICO_WIS}</button></span></div>`;
+}
+function openStudio(melding){
+  const o = $("ouder"); o.hidden = false;
+  const zinnen = alleZinnen(), groepen = [];
+  for(const z of zinnen){ let g = groepen.find(x => x.naam === z.groep); if(!g){ g = {naam:z.groep, zinnen:[]}; groepen.push(g); } g.zinnen.push(z); }
+  const klaar = zinnen.filter(z => clipUrl(z.code)).length;
+  o.innerHTML = `<div class="paneel" role="dialog" aria-label="Stemmen inspreken">
+    <h2>Stemmen inspreken</h2>
+    <p class="uitleg">Tik op de rode knop, lees de zin voor en tik nog een keer om te stoppen. Begin meteen met praten. Je spreekt elke zin één keer in; het spel maakt je stem hoger of lager per dier. Zinnen zonder opname zegt de computerstem.</p>
+    ${melding ? `<div class="melding">${melding}</div>` : ""}
+    ${window.top !== window.self ? `<div class="melding">In deze testlink mag het spel de microfoon niet gebruiken en niets downloaden. Inspreken werkt in je eigen versie op GitHub.</div>` : ""}
+    <div id="studioteller"></div>
+    ${groepen.map(g => `<h3>${esc(g.naam)}</h3>${g.zinnen.map(zinRij).join("")}`).join("")}
+    <h3>Bewaren voor alle apparaten</h3>
+    <p class="uitleg">Opnames staan op dit apparaat. Download ze als stemmen.json en zet dat bestand in je GitHub-map naast index.html, dan hoort elke computer en tablet jouw stem. Op een ander apparaat kun je het bestand ook hier inlezen.</p>
+    <div class="knopjes"><button class="pk" data-x="export">stemmen.json downloaden</button><button class="pk" data-x="import">stemmen.json inlezen</button>
+      <input type="file" id="importbestand" accept=".json,application/json" hidden></div>
+    <div class="knopjes" style="justify-content:flex-end"><button class="pk hoofd" data-x="terug">Terug naar de ouderhoek</button></div>
+  </div>`;
+  o.querySelector('[data-x="terug"]').addEventListener("click", () => { stopStudio(); openOuder(); });
+  o.querySelector('[data-x="export"]').addEventListener("click", exporteerStemmen);
+  o.querySelector('[data-x="import"]').addEventListener("click", () => $("importbestand").click());
+  $("importbestand").addEventListener("change", e => { const f = e.target.files[0]; if(f) importeerStemmen(f); });
+  for(const rij of o.querySelectorAll(".zinrij")) koppelRij(rij);
+  tekenTeller();
+}
+function tekenTeller(){
+  const t = $("studioteller"); if(!t) return;
+  const zinnen = alleZinnen(), klaar = zinnen.filter(z => clipUrl(z.code)).length;
+  t.innerHTML = `<b>${klaar}</b> van ${zinnen.length} zinnen ingesproken<div class="voortgang"><i style="width:${Math.round(100*klaar/zinnen.length)}%"></i></div>`;
+}
+function koppelRij(rij){
+  const code = rij.dataset.code;
+  rij.querySelector(".rec").addEventListener("click", e => neemOp(code, e.currentTarget));
+  rij.querySelector(".play").addEventListener("click", () => { const u = clipUrl(code); if(u) new Audio(u).play().catch(()=>{}); });
+  rij.querySelector(".wis").addEventListener("click", async () => { await clipZet(code, null); vervangRij(code); });
+}
+function vervangRij(code){
+  const oud = $("ouder").querySelector(`.zinrij[data-code="${code}"]`); if(!oud) return;
+  const z = alleZinnen().find(x => x.code === code); if(!z) return;
+  const t = document.createElement("div"); t.innerHTML = zinRij(z); const nieuw = t.firstElementChild;
+  oud.replaceWith(nieuw); koppelRij(nieuw); tekenTeller();
+}
+async function neemOp(code, knop){
+  if(studioRec && studioRec.state === "recording"){ studioRec.stop(); return; }
+  try{
+    if(!studioStroom) studioStroom = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+  }catch(e){
+    openStudio("De microfoon werkt hier niet. Open het spel via je eigen GitHub-link en geef toestemming voor de microfoon.");
+    return;
+  }
+  const stukjes = [], r = new MediaRecorder(studioStroom);
+  studioRec = r; knop.classList.add("opnemen"); knop.innerHTML = ICO_STOP;
+  r.ondataavailable = e => { if(e.data && e.data.size) stukjes.push(e.data); };
+  r.onstop = async () => {
+    clearTimeout(studioTimer); studioRec = null;
+    const blob = new Blob(stukjes, {type: r.mimeType || "audio/webm"});
+    if(blob.size < 600){ vervangRij(code); return; }
+    await clipZet(code, blob); vervangRij(code);
+    new Audio(clipUrl(code)).play().catch(()=>{});
+  };
+  r.start(); studioTimer = setTimeout(() => { if(r.state === "recording") r.stop(); }, 10000);
+}
+async function exporteerStemmen(){
+  const uit = {versie:1, gemaakt:new Date().toISOString(), clips:{}};
+  for(const [code, data] of uitBestand) uit.clips[code] = data;
+  for(const [code, v] of lokaal) uit.clips[code] = await blobNaarData(v.blob);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(uit)], {type:"application/json"}));
+  a.download = "stemmen.json"; document.body.appendChild(a); a.click(); a.remove();
+}
+async function importeerStemmen(bestand){
+  try{
+    const j = JSON.parse(await bestand.text()); let n = 0;
+    for(const [code, data] of Object.entries(j.clips || {})){ const blob = await (await fetch(data)).blob(); await clipZet(code, blob); n++; }
+    openStudio(`${n} opnames ingelezen.`);
+  }catch(e){ openStudio("Dit bestand kon ik niet lezen. Kies het stemmen.json-bestand dat je eerder hebt gedownload."); }
+}
+
+/* ================= opdrachtjes kiezen ================= */
+function openOpdrLijst(){
+  const o = $("ouder"), I = S.opdrInstel; o.hidden = false;
+  o.innerHTML = `<div class="paneel" role="dialog" aria-label="Opdrachtjes kiezen">
+    <h2>Opdrachtjes</h2>
+    <p class="uitleg">Na een bezoekje waarin alle dieren blij zijn, vraagt een dier hooguit één keer per dag om iets in het echt te doen. Je kind mag het overslaan. Is het gelukt, bevestig het dan in de ouderhoek: dan komt er een gouden zonnetje (${GOUD_WAARDE} zonnetjes).</p>
+    ${OPDRACHTEN.map(op => `<div class="oprij">${opIcoon(op.ico, "oico")}<span>${esc(op.label)}</span><button class="schakel" role="switch" aria-checked="${!I.uit.includes(op.id)}" data-op="${op.id}" aria-label="${esc(op.label)}"></button></div>`).join("")}
+    ${(I.eigen||[]).map(e => `<div class="oprij">${opIcoon("ster", "oico")}<span>${esc(e.tekst)}</span><button class="pk" data-wis="${e.id}">Weghalen</button></div>`).join("")}
+    <h3>Eigen opdrachtje</h3>
+    <p class="uitleg">Schrijf het zoals het dier het zegt, bijvoorbeeld: Wil je oma een tekening sturen? Je kunt het daarna ook inspreken.</p>
+    <div class="eigen-in"><input type="text" id="eigentekst" maxlength="120" placeholder="Wil je ...?"><button class="pk hoofd" data-x="toevoegen">Toevoegen</button></div>
+    <div class="knopjes" style="justify-content:flex-end"><button class="pk" data-x="terug">Terug naar de ouderhoek</button></div>
+  </div>`;
+  o.querySelectorAll("[data-op]").forEach(k => k.addEventListener("click", () => {
+    const id = k.dataset.op, aan = I.uit.includes(id);
+    I.uit = aan ? I.uit.filter(x => x !== id) : I.uit.concat(id);
+    k.setAttribute("aria-checked", aan); bewaar();
+  }));
+  o.querySelectorAll("[data-wis]").forEach(k => k.addEventListener("click", () => { I.eigen = I.eigen.filter(e => e.id !== k.dataset.wis); bewaar(); openOpdrLijst(); }));
+  o.querySelector('[data-x="toevoegen"]').addEventListener("click", () => {
+    const t = $("eigentekst").value.trim(); if(!t) return;
+    I.eigen = (I.eigen||[]).concat({id:"e" + Date.now().toString(36), tekst:t}); bewaar(); openOpdrLijst();
+  });
+  o.querySelector('[data-x="terug"]').addEventListener("click", () => openOuder());
+}
+function uurOpties(sel){ let h = ""; for(let i=0;i<24;i++) h += `<option value="${i}"${i===sel?" selected":""}>${String(i).padStart(2,"0")}:00</option>`; return h; }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const STEMMING = {blij:"blij", sip:"sip", verdrietig:"verdrietig"};
+function opdrachtRij(){
+  const op = S.opdracht; if(!op) return "";
+  const o = opdrachtMet(op.id), d = dierMet(op.dier); if(!o) return "";
+  const wie = d ? esc(d.naam || d.soort) : "Een dier";
+  const wanneer = op.dag === vandaag() ? "vandaag" : "eerder";
+  if(op.status === "bezig") return `<h3>Opdrachtje</h3><div class="rij"><span>${wie} vroeg ${wanneer}: <b>${esc(o.label)}</b>. Is het gelukt?</span>
+    <span class="knopjes"><button class="pk hoofd" data-x="opdrgedaan">Gelukt! Gouden zonnetje geven</button><button class="pk" data-x="opdrweg">Weghalen</button></span></div>`;
+  if(op.status === "gedaan") return `<h3>Opdrachtje</h3><div class="rij"><span>Het gouden zonnetje komt zodra je teruggaat naar het spel.</span></div>`;
+  return "";
+}
+function openOuder(bevestigReset){
+  const o = $("ouder"); o.hidden = false; tik();
+  const I = S.instel;
+  const meter = (d, b) => `<div><b>${{honger:"Eten",dorst:"Drinken",schoon:"Schoon",knuffel:"Knuffelen",spelen:"Spelen",slaap:"Slapen"}[b]}</b>${Math.round(d.b[b])}%<div class="meter"><i style="width:${Math.round(d.b[b])}%"></i></div></div>`;
+  const min = S.speeltijd.dag === vandaag() ? Math.floor(S.speeltijd.sec/60) : 0;
+  const vrij = SOORTEN.filter(s => !S.dieren.some(d => d.soort === s));
+  const dierBlok = d => {
+    const L = niveau(d), vd = d.blijVandaag.dag === vandaag() ? d.blijVandaag.n : 0;
+    return `<h3>${esc(d.naam || "(alleen ingesproken)")} de ${d.soort}</h3>
+    <div class="status">${BEHOEFTEN.map(b => meter(d, b)).join("")}</div>
+    <div class="rij"><span>Stemming: <b>${STEMMING[stemming(d)]}</b> · vriendschap: <b>hartje ${L}</b> van ${MAX_NIVEAU} (${d.vriendschap} blije bezoekjes, vandaag ${vd} van ${BLIJ_PER_DAG})</span>
+      <button class="pk" data-naam="${d.id}">Naam wijzigen</button></div>`;
+  };
+  o.innerHTML = `<div class="paneel" role="dialog" aria-label="Ouderhoek">
+    <h2>Ouderhoek</h2>
+    <div class="rij"><span>Speeltijd vandaag: <b>${min} min</b> · zonnetjes: <b>${S.zonnen}</b> · gouden zonnetjes: <b>${S.gouden||0}</b>${vrij.length ? ` · volgend dier kost <b>${PRIJS[S.dieren.length]}</b>` : ""}</span><button class="pk" data-x="tijdreset">Speeltijd op nul</button></div>
+    ${S.dieren.map(dierBlok).join("")}
+    ${opdrachtRij()}
+    <h3>Instellingen</h3>
+    <div class="rij"><span>Dieren worden sip of verdrietig als ze lang niet verzorgd zijn</span><button class="schakel" role="switch" aria-checked="${I.verdriet}" data-x="verdriet" aria-label="Verdriet"></button></div>
+    <div class="rij"><span>Geluid en stem</span><button class="schakel" role="switch" aria-checked="${I.geluid}" data-x="geluid" aria-label="Geluid"></button></div>
+    <div class="rij"><span>Ingesproken stem hoger of lager per dier</span><button class="schakel" role="switch" aria-checked="${I.stemVervormen !== false}" data-x="stemVervormen" aria-label="Stem per dier"></button></div>
+    <div class="rij"><span>Stemmen inspreken: <b>${alleZinnen().filter(z => clipUrl(z.code)).length}</b> van ${alleZinnen().length} zinnen</span><button class="pk" data-x="studio">Inspreken</button></div>
+    <div class="rij"><span>Opdrachtjes van de dieren</span><span class="knopjes"><button class="pk" data-x="opdrlijst">Kiezen</button><button class="schakel" role="switch" aria-checked="${S.opdrInstel.aan}" data-o="aan" aria-label="Opdrachtjes"></button></span></div>
+    <div class="rij"><label for="nachtvan">Nachtstand: boerderij slaapt</label><span><select id="nachtvan">${uurOpties(I.nachtVan)}</select> tot <select id="nachttot">${uurOpties(I.nachtTot)}</select></span></div>
+    <div class="rij"><label for="maxmin">Maximale speeltijd per dag</label><select id="maxmin">${[0,10,15,20,30,45].map(m=>`<option value="${m}"${m===I.maxMin?" selected":""}>${m? m+" minuten":"geen limiet"}</option>`).join("")}</select></div>
+    <h3>Testen</h3>
+    <div class="rij"><span>Tijd vooruitspoelen om te zien wat er gebeurt</span><span class="knopjes"><button class="pk" data-x="u6">+6 uur</button><button class="pk" data-x="u24">+1 dag</button><button class="pk" data-x="u0">Echte tijd</button></span></div>
+    <div class="rij"><span>Een dier nu om een opdrachtje laten vragen</span><button class="pk" data-x="opdrnu">Opdrachtje vragen</button></div>
+    <div class="rij"><span>Zonnetjes of vriendschap erbij (voor het gekozen dier)</span><span class="knopjes"><button class="pk" data-x="z20">+20 zonnetjes</button><button class="pk" data-x="v5">+5 blije bezoekjes</button></span></div>
+    <div class="rij"><span>Alles wissen en opnieuw een dier kiezen</span>${bevestigReset ? `<span class="knopjes"><button class="pk gevaar" data-x="resetja">Ja, alles wissen</button><button class="pk" data-x="resetnee">Nee</button></span>` : `<button class="pk gevaar" data-x="reset">Opnieuw beginnen</button>`}</div>
+    <div class="knopjes" style="justify-content:flex-end"><button class="pk hoofd" data-x="dicht">Terug naar het spel</button></div>
+  </div>`;
+  const q = s => o.querySelector(s);
+  o.querySelectorAll(".schakel[data-o]").forEach(k => k.addEventListener("click", () => {
+    S.opdrInstel.aan = !S.opdrInstel.aan; k.setAttribute("aria-checked", S.opdrInstel.aan); bewaar();
+  }));
+  o.querySelectorAll(".schakel[data-x]").forEach(k => k.addEventListener("click", () => {
+    const key = k.dataset.x; I[key] = (key === "stemVervormen") ? I[key] === false : !I[key]; k.setAttribute("aria-checked", I[key]); bewaar();
+    if(key === "geluid" && !I.geluid){ try{ speechSynthesis.cancel(); }catch(e){} }
+  }));
+  q("#nachtvan").addEventListener("change", e => { I.nachtVan = +e.target.value; bewaar(); });
+  q("#nachttot").addEventListener("change", e => { I.nachtTot = +e.target.value; bewaar(); });
+  q("#maxmin").addEventListener("change", e => { I.maxMin = +e.target.value; bewaar(); });
+  o.querySelectorAll("[data-naam]").forEach(k => k.addEventListener("click", () => {
+    const d = dierMet(k.dataset.naam); sluitOuder(); naamVoor = {soort:d.soort, id:d.id, nieuw:false}; openNaam();
+  }));
+  const klik = (x, f) => { const el = q(`[data-x="${x}"]`); if(el) el.addEventListener("click", f); };
+  klik("dicht", sluitOuder);
+  klik("studio", () => openStudio());
+  klik("opdrlijst", openOpdrLijst);
+  klik("opdrgedaan", () => { S.opdracht.status = "gedaan"; bewaar(); sluitOuder(); });
+  klik("opdrweg", () => { S.opdracht.status = "overgeslagen"; bewaar(); openOuder(); });
+  klik("opdrnu", () => { sluitOuder(); setTimeout(() => misschienOpdracht(true), 400); });
+  klik("tijdreset", () => { S.speeltijd = {dag:vandaag(), sec:0}; bewaar(); openOuder(); });
+  klik("u6", () => { tik(); S.tijdVerschuiving += 6*36e5; tik(); bewaar(); openOuder(); });
+  klik("u24", () => { tik(); S.tijdVerschuiving += 24*36e5; tik(); bewaar(); openOuder(); });
+  klik("u0", () => { tik(); S.tijdVerschuiving = 0; S.laatsteTik = nu(); bewaar(); openOuder(); });
+  klik("z20", () => { S.zonnen += 20; bewaar(); openOuder(); });
+  klik("v5", () => { const d = actief(); if(d){ d.vriendschap += 5; bewaar(); } openOuder(); });
+  klik("reset", () => openOuder(true));
+  klik("resetnee", () => openOuder(false));
+  klik("resetja", () => { S = nieuweStaat(); bewaar(); for(const k of Object.keys(elVan)) delete elVan[k]; $("kudde").innerHTML = ""; $("ouder").hidden = true; $("ouder").innerHTML = ""; bouwKiezen(SOORTEN, false); });
+}
+
+/* ================= start ================= */
+function start(){
+  if(S.dieren.length){ openErf(false); }
+  else { bouwKiezen(SOORTEN, false); }
+}
+clipsLaden();
+start();
+try{ if("serviceWorker" in navigator && location.protocol === "https:" && window.top === window.self) navigator.serviceWorker.register("sw.js").catch(()=>{}); }catch(e){}
+})();
+</script>
+</body>
+</html>
